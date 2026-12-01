@@ -3,6 +3,7 @@ import { api, type Alimentacion as DatosAlimentacion, type FaseAlimento } from "
 import { useAuth } from "../auth";
 import { Campo, DrawerForm, Estado, Icon, PageHeader, Panel, Seccion, Vacio, mensajeError, useToast } from "../components/ui";
 import { useLote } from "../lote";
+import InventarioAlimento from "../components/InventarioAlimento";
 import { valorCampo } from "../textos";
 
 type Fila = { nombre: string; dia_hasta: string; presentacion: string; producto: string };
@@ -80,7 +81,7 @@ export default function Alimentacion() {
     <>
       <PageHeader
         titulo="Alimentación"
-        descripcion="Plan de alimento por fases del lote. Lo define el médico veterinario; el registro del día anota el alimento que se dio."
+        descripcion="Plan de alimento por fases del lote e inventario. El plan lo define el médico veterinario; el registro del día anota el alimento que se dio."
         acciones={
           puedeVariar && (
             <button className="btn primario" type="button" onClick={abrir}>
@@ -121,6 +122,8 @@ export default function Alimentacion() {
           </table>
         </div>
       </Panel>
+
+      {loteId && lote && <InventarioAlimento loteId={loteId} faseActual={datos.fase_actual ?? undefined} fechaIngreso={lote.fecha_ingreso} />}
 
       <Panel titulo="Variaciones del plan" descripcion="Cada cambio del veterinario queda registrado con su motivo." sinPadding>
         {datos.cambios.length === 0 ? (

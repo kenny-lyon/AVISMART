@@ -379,6 +379,186 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ---
 
+## 15. Inventario de alimento
+
+1. **Alimentación → Inventario de alimento** (productor u operario): en la demostración muestra unos 5400 kg, que alcanzan para unos 5 días. Debajo se ve la tabla por tipo de alimento y las 14 entregas del lote con su guía.
+2. **Registrar entrega:** se ingresan la fecha, el tipo, los kilos, el costo (opcional), el proveedor y la guía. Los kilos que quedan se recalculan al guardar.
+   - Tipo de alimento que no está en el plan, o fecha futura → mensaje de error.
+   - El veterinario ve el inventario, pero no registra entregas.
+3. **Alerta para pedir a tiempo:** si el alimento alcanza para menos de 3 días, al guardar el registro del día llega la alerta **Alimento**: *"Alimento para N días: quedan … kg…"*. Para probarla, quita entregas de Acabado hasta que queden menos de 3000 kg y guarda un registro. La tarjeta **Atención** del Panel también lo muestra.
+4. **Quitar** una entrega: solo el productor, y mientras el lote esté activo.
+5. **Cerrar lote:** el costo de alimento se propone solo, con la suma del costo de las entregas.
+
+---
+
+## 16. Comparativo de campañas
+
+1. **Gestión → Comparativo** (productor): la demostración trae 5 campañas: la actual (en curso), la anterior y tres más antiguas.
+   - Cobb 500 de enero: buena campaña.
+   - Ross 308 de marzo: brote en la semana 2.
+   - Hubbard de mayo: heladas.
+2. **Gráfico:** las pestañas cambian el indicador: margen por ave, EPEF, conversión, mortalidad, peso de venta y costo por kg.
+   - Bajo el título dice si conviene un valor mayor o menor.
+   - La mejor campaña cerrada lleva la marca *mejor*.
+   - La campaña en curso aparece con barra rayada en los indicadores productivos. No aparece en los económicos, porque aún no tiene cierre.
+   - Al pasar el mouse sobre una barra se ve el detalle.
+3. **Todas las campañas:** la tabla completa con mortalidad, FCR, EPEF, peso, uniformidad, costo por kg, margen y rendimiento de canal. FCR y EPEF coinciden con el panel y el reporte de cada lote.
+4. **Promedios por galpón o por línea:** solo cuentan las campañas cerradas. En la demostración, el Galpón 03 queda último por el brote.
+
+---
+
+## 17. Bandeja del veterinario
+
+1. Entra como **veterinario**: ahora la primera pantalla es **Mi bandeja**. Muestra cada lote activo con sus pendientes, y primero los que tienen bajas sobre el umbral:
+   - Días con bajas sin dictamen.
+   - Alertas de salud abiertas.
+   - Tratamientos por validar.
+   - Fechas de vacuna por aprobar.
+   - Vacunas por dar conformidad.
+   - Oximetría atrasada (más de 7 días sin medición).
+2. Tocar un pendiente abre ese lote en la pantalla y la pestaña que corresponde. Por ejemplo, *vacunas por dar conformidad* abre Vacunas y tratamientos en la pestaña Vacunas.
+3. **Visitas programadas:** aparecen arriba, con un botón **Registrar informe**. Si la fecha ya pasó sin informe, figura en rojo como *sin informe*.
+
+---
+
+## 18. Visitas técnicas
+
+1. **Sanidad y alimento → Visitas técnicas.** En la demostración hay tres visitas:
+   - **Día 25 (por las bajas):** lote enfermo, aerosaculitis en la necropsia. El productor ya la leyó.
+   - **Día 35 (rutina):** lote sano, pododermatitis de 35 puntos (bueno). Sin leer.
+   - **Mañana:** programada.
+2. **Veterinario → Registrar informe** en la visita programada, o **Registrar visita** si no estaba programada. El formulario tiene cinco partes:
+   1. Fecha, estado del lote y aves en la muestra.
+   2. Puntuaciones: cuántas aves recibió cada puntaje en pododermatitis, marcha, tarso y plumaje. El índice se calcula mientras se escribe.
+   3. Necropsia por sistemas: cuántas aves tenían cada lesión.
+   4. Condiciones del galpón: bien, regular o mal.
+   5. Hallazgos y recomendaciones (obligatorias).
+3. Errores esperados:
+   - Más aves puntuadas que la muestra → *"…hay más aves que en la muestra"*.
+   - Más aves con una lesión que las necropsiadas → *"entre 1 y N aves"*.
+4. Al guardar, el productor recibe la alerta **Visita** *"Informe de la visita del …"* con las recomendaciones.
+5. **Productor → Ver informe:** **Descargar PDF** y **Confirmar lectura**. Al confirmar, la alerta queda atendida y el veterinario ve *Leída*.
+6. **Programar visita** (veterinario): queda en su bandeja. El dictamen *Requiere visita* de la revisión de bajas también la programa sola.
+
+---
+
+## 19. Uso de antibióticos e informe sanitario
+
+1. **Vacunas y tratamientos:** arriba aparece **Uso de antibióticos**. En la demostración dice:
+   - **TI100 = 12,22 %**: enrofloxacina a todo el lote durante 5 de 40 días.
+   - **1** tratamiento con antibiótico.
+   - **1 de uso restringido** (AMEG B). La enrofloxacina es una fluoroquinolona.
+   - Los anticoccidiales (amprolio, toltrazuril) y las vitaminas no cuentan.
+2. Si se registra otro antibiótico, por ejemplo amoxicilina a 500 aves por 5 días, el TI100 sube. La amoxicilina es AMEG D (*prudencia*).
+3. **Informe sanitario (PDF)**, en la misma pantalla o en **Lotes → Sanitario**. Incluye:
+   - El resumen del lote y la conclusión sobre las carencias, al inicio.
+   - Las vacunas.
+   - Los tratamientos con su fecha libre para faena.
+   - El uso de antibióticos con su fórmula.
+   - Las causas de muerte según los dictámenes del veterinario.
+   - Las visitas técnicas.
+4. **Comparativo → Antibióticos:** el TI100 de cada campaña. Menos es mejor.
+
+---
+
+## 20. Protocolos del veterinario
+
+1. **Sanidad y alimento → Protocolos.** La demostración trae cinco recetas modelo: colibacilosis, enfermedad respiratoria, enteritis necrótica, coccidiosis y estrés por calor. También trae el plan de vacunación del cliente: Gumboro y bronquitis el día 14, Newcastle La Sota el 18 y Gumboro plus el 21.
+2. **Nuevo protocolo** (veterinario): diagnóstico, medicamento, dosis, vía, días, carencia e indicaciones.
+   - Carencia menor que la etiqueta → *"La carencia de … es de al menos N días según su etiqueta"*.
+   - El productor ve los protocolos, pero no los edita.
+3. **Vacunas y tratamientos → Indicar tratamiento → Usar un protocolo:** se llenan medicamento, dosis, vía, días, carencia y diagnóstico. Solo falta ajustar la fecha y las aves.
+4. **Plan de vacunación:** se edita el día y la nota, se agregan o quitan vacunas, y se pulsa **Guardar plan**. Si está vacío, **Partir del calendario base** lo llena con el catálogo.
+5. **Vacunas y tratamientos → Aplicar plan de vacunas** (veterinario): programa en el lote las vacunas del plan que falten.
+   - No repite las que ya están.
+   - No programa fechas pasadas, y explica cuáles omitió.
+   - En el lote de la demostración no crea ninguna, porque ya tiene todas. Para verlo funcionar, abre un lote nuevo en el Galpón 03.
+
+---
+
+## 21. Laboratorio
+
+1. **Sanidad y alimento → Laboratorio.**
+   - **Respuesta a las vacunas** compara el GMT de los días 1 y 28.
+     - Newcastle: de 4414 a 6468, con CV de 11 % (parejo).
+     - Gumboro: de 5133 a 3446, con CV de 31 % (aceptable).
+   - Debajo está la lista de muestras:
+     - El cultivo del brote, con *E. coli* positiva y su antibiograma.
+     - El agua, negativa.
+     - Una serología de bronquitis que espera resultado.
+2. **Registrar envío** (veterinario): tipo, prueba, fecha de toma, aves o muestras, laboratorio y motivo.
+3. **Registrar resultado:**
+   - **Serología:** se pegan los títulos de cada ave y se calculan el GMT, el CV y el % de aves seropositivas.
+     - Más títulos que aves sangradas → *"Hay más títulos que aves sangradas"*.
+   - **Otras pruebas:** positivo, negativo o no concluyente, con su detalle, como el agente o el antibiograma.
+   - **Positivo** → al productor le llega la alerta de salud *"Laboratorio: … POSITIVO…"* con la indicación del veterinario.
+4. Una muestra sin resultado después de 7 días aparece en **Mi bandeja**.
+5. El **informe sanitario (PDF)** incluye la sección **Laboratorio**.
+
+---
+
+## 22. Bioseguridad y vacío sanitario
+
+1. **Sanidad y alimento → Bioseguridad.**
+   - **Vacío sanitario:** Galpón 01 *Con lote*; Galpón 02 y 03 *Listo* (limpieza completa y más de 14 días de vacío).
+   - **Inspecciones:** 77 % hace dos meses y 88 % hace 10 días, con lo que falta corregir.
+2. **Nueva inspección** (veterinario o productor): 17 puntos en 6 grupos, cada uno *Sí*, *No* o *No aplica*.
+   - El puntaje cuenta solo los que aplican.
+   - Si falta responder uno → *"Responde todos los puntos…"*.
+3. **Vacío sanitario** (productor u operario):
+   1. Al cerrar un lote, su galpón pasa a *Sin limpieza*.
+   2. **Registrar limpieza:** se marcan los pasos con su fecha (retiro de cama, lavado, desinfección, cama nueva, etc.) y el desinfectante. Se puede completar en varias veces.
+   3. Con los 4 pasos obligatorios y 14 días de vacío, el galpón queda *Listo*.
+4. **Abrir lote** en un galpón *Sin limpieza*, *Limpieza incompleta* o *En vacío* → aviso amarillo *"Vacío sanitario: …"*. No impide abrir el lote: la decisión es del productor.
+5. **Mi bandeja** muestra la inspección atrasada si pasan más de 30 días sin una.
+
+---
+
+## 23. Libro de medicamentos
+
+1. **Sanidad y alimento → Libro de medicamentos.** Aviso rojo: *1 lote vencido* (vitaminas VT-0921) y *1 por vencer* (doxiciclina DX-1187, en 20 días). El almacén está ordenado por vencimiento.
+2. **Registrar ingreso:** medicamento del catálogo, lote del fabricante, vencimiento, cantidad, unidad, registro SENASA, fecha, guía o factura y proveedor.
+   - Vencimiento igual o anterior al ingreso → *"El producto ya llegó vencido…"*.
+3. **Registrar uso:** fecha, cantidad y el **tratamiento** del lote en el que se usó. Si no es un tratamiento, se escribe el motivo, por ejemplo descarte o devolución.
+   - Más de lo que queda → *"Solo quedan N…"*.
+   - Un tratamiento de otro medicamento → *"Ese tratamiento es de …"*.
+   - Un lote vencido solo se puede **Descartar**: usarlo después de su vencimiento → *"El lote … venció el …"*.
+4. Tocar una fila muestra sus movimientos. Por ejemplo, EN2409B: 1,2 L al tratamiento del Galpón 01 del 02/11.
+5. **Informe sanitario (PDF)** → la tabla de tratamientos muestra el **lote del fármaco** usado: trazabilidad.
+6. **Mi bandeja** (veterinario) avisa de los lotes vencidos o por vencer del almacén.
+7. **Quitar** un ingreso: solo el productor, y solo si no tiene movimientos.
+
+---
+
+## 24. Alertas por correo
+
+1. **Personal y ajustes → Notificaciones** (cualquier rol). Arriba está **Alertas por correo** y, para el productor, debajo sigue Telegram.
+2. Cada persona elige si recibe alertas en su correo y de qué tipos. Si no eligió nada, vale lo de su rol:
+   - Productor y administrador: todas.
+   - Veterinario: salud, vacunas y visitas.
+   - Operario: ninguna.
+3. Quitar *Ambiente del galpón* y pulsar **Guardar preferencias** → *"Listo. Estas alertas llegarán a tu correo."*. Sin ningún tipo marcado no se puede guardar.
+4. Las alertas que nacen juntas (un registro del día puede dar mortalidad y ambiente a la vez) llegan en **un solo correo** por persona, con el botón **Ver alertas**. El envío va en segundo plano: el registro no espera al correo.
+5. **Alertas → abrir una alerta:** la ficha muestra el estado del correo: *enviado*, *no se pudo enviar*, *nadie la pidió por correo* o *envío no activo*.
+6. Las cuentas de **Demostración** (`@avismart.local`) no reciben correos, porque no son buzones reales. Para probar un envío real, se crea una cuenta con un correo propio en *Personal*.
+
+---
+
+## 25. Registro sin señal
+
+Para probarlo en la computadora: F12 → pestaña **Network (Red)** → en *No throttling* elegir **Offline**.
+
+1. Entrar como **operario** con señal y abrir **Registro del día**: el equipo guarda una copia del lote.
+2. Poner **Offline**. Arriba aparece *"Sin conexión. Puedes seguir con el registro del día…"*. Si se va a otra pantalla y se vuelve, el formulario abre con la copia: *"Ves los datos del lote guardados en este equipo el … a las …"*.
+3. Llenar el registro y **Guardar registro** → *"Registro del … guardado en este equipo"*. Arriba: *"1 registro espera señal"* con el botón **Enviar ahora**. Esa fecha queda bloqueada para no registrarla dos veces.
+4. Volver a **No throttling**: el registro se envía solo (*"Se envió el registro que estaba guardado en el equipo"*) y el formulario muestra *"Volvió la señal: el registro … ya se envió"*. Las alertas aparecen como siempre. Si el evento de conexión no llega, se reintenta cada minuto.
+5. Si el servidor lo rechaza (por ejemplo, otra persona ya registró ese día), queda en rojo con **Reintentar** o **Descartar**.
+6. Al **cerrar sesión** con registros sin enviar, el sistema pregunta antes. Las copias del lote se borran al salir.
+7. Sin señal no se puede usar *Balanza automática* (las pesadas están en el servidor) ni subir fotos; el resto del registro funciona.
+8. En la versión publicada (`npm run build`), la aplicación misma también abre sin señal, porque queda guardada en el equipo.
+
+---
+
 ## Notas
 
 - **Antes de la presentación:** correr `python -m app.demo_docente` (sección 0). Si algo se desordena durante la prueba, se vuelve a correr y todo queda igual que al inicio.

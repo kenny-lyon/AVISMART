@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { api, fecha, hoyLocal, num, type Balanza, type Panel as PanelLote } from "../api";
 import { Campo, Icon, PageHeader, Panel, Seccion, Tabs, Vacio, mensajeError, useToast } from "../components/ui";
 import { useLote } from "../lote";
+import { useAuth } from "../auth";
+import { EVENTO, agregarPendiente, conCopia, pendientes, sinConexion } from "../offline";
 import { valorCampo } from "../textos";
 import { ZonaEvidencia, type Adjunto, type Seccion as SeccionEvidencia } from "../components/Evidencias";
 
@@ -61,7 +63,30 @@ export default function Registro() {
   const [balanzaDia, setBalanzaDia] = useState<Balanza | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [resultado, setResultado] = useState<{ fecha: string; alertas: { mensaje: string; tipo: string }[] } | null>(null);
+  const [resultado, setResultado] = useState<{ fecha: string; alertas: { mensaje: string; tipo: string }[]; pendiente?: boolean; enviado?: boolean } | null>(null);
+  // Sin señal: fecha de la copia del lote con la que se abrió el formulario.
+  const [copia, setCopia] = useState<string | null>(null);
+  const { usuario } = useAuth();
+  const [enCola, setEnCola] = useState(() => pendientes(usuario?.id));
+  useEffect(() => {
+    const ver = () => setEnCola(pendientes(usuario?.id));
+    // Al volver la señal: datos frescos del lote y, si el pendiente ya se envió, se avisa.
+    const conectado = () => cargar().catch(() => undefined);
+    window.addEventListener(EVENTO, ver);
+    window.addEventListener("online", conectado);
+    return () => {
+      window.removeEventListener(EVENTO, ver);
+      window.removeEventListener("online", conectado);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuario?.id, loteId]);
+  useEffect(() => {
+    if (resultado?.pendiente && !enCola.some((p) => p.loteId === loteId && p.fecha === resultado.fecha)) {
+      setResultado({ fecha: resultado.fecha, alertas: [], enviado: true });
+      cargar().catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enCola]);
   // Evidencias opcionales: se suben al elegirlas y se vinculan al registro al guardar.
   const [evidencias, setEvidencias] = useState<Adjunto[]>([]);
   const zona = (seccion: SeccionEvidencia, ayuda: string) => (
@@ -76,7 +101,9 @@ export default function Registro() {
 
   async function cargar() {
     if (!loteId) return;
-    const data = await api<PanelLote>(`/lotes/${loteId}/panel`);
+    const r = await conCopia(`panel_${loteId}`, () => api<PanelLote>(`/lotes/${loteId}/panel`));
+    const data = r.datos;
+    setCopia(r.copia ? r.guardada ?? "" : null);
     setPanel(data);
     // Con balanza en el galpón se usa ella; sin balanza, en grupo del día 0 al 21 y ave por ave después.
     setModo(data.balanza?.suficiente ? "BALANZA" : data.pesaje.metodo_sugerido);
@@ -100,10 +127,7 @@ export default function Registro() {
     if (!loteId) return;
     setError("");
     setGuardando(true);
-    try {
-      const data = await api<{ alertas: { mensaje: string; tipo: string }[] }>(`/lotes/${loteId}/registros`, {
-        method: "POST",
-        body: JSON.stringify({
+    const cuerpo = {
           fecha: dia,
           mortalidad: Number(datos.mortalidad),
           alimento_kg: Number(datos.alimento),
@@ -118,17 +142,34 @@ export default function Registro() {
           pesos_hembras: modo === "SEXO" ? leerPesos(datos.hembras) : [],
           grupos: modo === "GRUPO" ? gruposValidos(grupos) : [],
           usar_balanza: modo === "BALANZA",
-        }),
-      });
-      setResultado({ fecha: dia, alertas: data.alertas });
+    };
+    const limpiar = () => {
       setDatos(VACIO);
       setGrupos([{ aves: "", kg: "" }]);
       setFase("");
       setEvidencias([]);
+    };
+    try {
+      const data = await api<{ alertas: { mensaje: string; tipo: string }[] }>(`/lotes/${loteId}/registros`, {
+        method: "POST",
+        body: JSON.stringify(cuerpo),
+      });
+      setResultado({ fecha: dia, alertas: data.alertas });
+      limpiar();
       avisar(data.alertas.length ? `Registro guardado con ${data.alertas.length} alerta(s).` : "Registro guardado.");
       await Promise.all([recargar(), cargar()]);
     } catch (err) {
-      setError(mensajeError(err, "No se guardó el registro"));
+      if (sinConexion(err) && usuario && !(modo === "BALANZA")) {
+        // Sin señal: queda en este equipo y se envía solo al volver la conexión.
+        agregarPendiente({ usuarioId: usuario.id, loteId, lote: `${panel?.lote.galpon} · ${panel?.lote.linea}`, fecha: dia, cuerpo });
+        setResultado({ fecha: dia, alertas: [], pendiente: true });
+        limpiar();
+        avisar("Sin señal: el registro quedó guardado en este equipo.");
+      } else {
+        setError(sinConexion(err) && modo === "BALANZA"
+          ? "Sin señal no se pueden leer las pesadas de la balanza. Elige otro modo de pesaje o espera a tener conexión."
+          : mensajeError(err, "No se guardó el registro"));
+      }
     } finally {
       setGuardando(false);
     }
@@ -138,7 +179,8 @@ export default function Registro() {
   const anterior = panel.registros[0];
   const cerrado = panel.lote.estado !== "ACTIVO";
   const set = (k: keyof typeof VACIO) => (e: React.ChangeEvent<HTMLInputElement>) => setDatos({ ...datos, [k]: valorCampo(e) });
-  const yaRegistrado = panel.registros.some((r) => r.fecha === dia);
+  const pendienteDelDia = enCola.some((p) => p.loteId === loteId && p.fecha === dia);
+  const yaRegistrado = panel.registros.some((r) => r.fecha === dia) || pendienteDelDia;
   const sugerido: Modo = panel.pesaje.metodo_sugerido;
   const calculado = modo === "BALANZA"
     ? balanzaDia?.estadisticas
@@ -177,7 +219,32 @@ export default function Registro() {
             <form onSubmit={guardar}>
               <div className="panel-body">
                 {error && <div className="aviso riesgo"><Icon name="aviso" />{error}</div>}
-                {resultado && (
+                {copia !== null && (
+                  <div className="aviso info">
+                    <Icon name="aviso" />
+                    <span>
+                      <b>Sin conexión.</b> Ves los datos del lote guardados en este equipo{copia ? ` el ${fecha(copia.slice(0, 10))} a las ${copia.slice(11, 16)}` : ""}.
+                      Puedes registrar igual: se enviará solo cuando vuelva la señal.
+                    </span>
+                  </div>
+                )}
+                {resultado?.pendiente ? (
+                  <div className="aviso info">
+                    <Icon name="check" />
+                    <div>
+                      <b>Registro del {fecha(resultado.fecha)} guardado en este equipo.</b> No hay señal: se enviará solo cuando vuelva la conexión
+                      y entonces se revisarán las alertas. No cierres sesión hasta que se envíe.
+                    </div>
+                  </div>
+                ) : resultado?.enviado ? (
+                  <div className="aviso ok">
+                    <Icon name="check" />
+                    <div>
+                      <b>Volvió la señal: el registro del {fecha(resultado.fecha)} ya se envió.</b>{" "}
+                      Si generó alertas, las verás en el <Link to="/panel">panel</Link> y en Alertas.
+                    </div>
+                  </div>
+                ) : resultado && (
                   <div className={resultado.alertas.length ? "aviso alerta" : "aviso ok"}>
                     <Icon name={resultado.alertas.length ? "aviso" : "check"} />
                     <div>
@@ -190,7 +257,7 @@ export default function Registro() {
                   </div>
                 )}
                 <Seccion titulo="1. Fecha">
-                  <Campo label="Día que se registra" ayuda={yaRegistrado ? "Ya hay un registro para esta fecha." : undefined}>
+                  <Campo label="Día que se registra" ayuda={pendienteDelDia ? "El registro de esta fecha espera señal para enviarse." : yaRegistrado ? "Ya hay un registro para esta fecha." : undefined}>
                     <input type="date" value={dia} min={panel.lote.fecha_ingreso} max={hoyLocal()} onChange={(e) => setDia(e.target.value)} required />
                   </Campo>
                 </Seccion>

@@ -3,7 +3,11 @@ import { api, avisarCambios, fecha, type Alerta } from "../api";
 import { useAuth } from "../auth";
 import { Campo, Drawer, Estado, PageHeader, Panel, Tabs, Vacio, mensajeError, useToast } from "../components/ui";
 
-const TIPOS: Record<string, string> = { SALUD: "Salud", RECORDATORIO: "Vacuna", AMBIENTE: "Ambiente", CRECIMIENTO: "Crecimiento", VISITA: "Visita" };
+const ESTADO_CORREO: Record<string, string> = {
+  PENDIENTE: "pendiente", EN_ENVIO: "enviando", ENVIADO: "enviado", FALLIDO: "no se pudo enviar",
+  NO_CONFIGURADO: "envío no activo", SIN_DESTINATARIO: "nadie la pidió por correo",
+};
+const TIPOS: Record<string, string> = { SALUD: "Salud", RECORDATORIO: "Vacuna", AMBIENTE: "Ambiente", CRECIMIENTO: "Crecimiento", VISITA: "Visita", ALIMENTO: "Alimento" };
 
 export default function Alertas() {
   const { usuario } = useAuth();
@@ -87,7 +91,7 @@ export default function Alertas() {
               </thead>
               <tbody>
                 {visibles.map((a) => (
-                  <tr key={a.id} className={`clicable ${a.estado === "ATENDIDA" ? "" : a.tipo === "SALUD" ? "fila-riesgo" : a.tipo === "RECORDATORIO" || a.tipo === "VISITA" ? "fila-alerta" : "fila-info"}`} onClick={() => { setError(""); setNota(""); setDetalle(a); }}>
+                  <tr key={a.id} className={`clicable ${a.estado === "ATENDIDA" ? "" : a.tipo === "SALUD" ? "fila-riesgo" : a.tipo === "RECORDATORIO" || a.tipo === "VISITA" || a.tipo === "ALIMENTO" ? "fila-alerta" : "fila-info"}`} onClick={() => { setError(""); setNota(""); setDetalle(a); }}>
                     <td><Estado valor={a.tipo} texto={TIPOS[a.tipo] ?? a.tipo} /></td>
                     <td className="celda-principal">
                       <strong>{a.mensaje}</strong>
@@ -132,6 +136,7 @@ export default function Alertas() {
               <dt>Creada</dt><dd>{fecha(detalle.creada_en)} {detalle.creada_en.slice(11, 16)}</dd>
               <dt>La atiende</dt><dd>{detalle.requiere_veterinario ? "Médico veterinario" : "Productor"}</dd>
               <dt>Telegram</dt><dd>{detalle.notificacion_estado.toLowerCase().replace("_", " ")}</dd>
+              <dt>Correo</dt><dd>{ESTADO_CORREO[detalle.correo_estado] ?? "pendiente"}</dd>
               {detalle.observacion && (<><dt>Qué se hizo</dt><dd>{detalle.observacion}</dd></>)}
             </dl>
             {puede(detalle) && (

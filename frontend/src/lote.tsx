@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, type Resumen } from "./api";
+import { conCopia } from "./offline";
 
 type LoteState = {
   resumen: Resumen | null;
@@ -18,7 +19,7 @@ export function LoteProvider({ children }: { children: React.ReactNode }) {
   });
 
   async function recargar() {
-    const data = await api<Resumen>("/resumen");
+    const { datos: data } = await conCopia("resumen", () => api<Resumen>("/resumen"));
     setResumen(data);
     const sigue = data.lotes.some((lote) => lote.id === loteId);
     const siguiente = sigue ? loteId : (data.lotes.find((lote) => lote.estado === "ACTIVO") ?? data.lotes[0])?.id ?? null;

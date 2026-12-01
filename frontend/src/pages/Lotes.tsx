@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, descargar, fecha, hoyLocal, num, type CierreLote, type Lote, type Panel as PanelLote } from "../api";
 import { useAuth } from "../auth";
@@ -60,6 +60,13 @@ export default function Lotes() {
 
   const [abriendo, setAbriendo] = useState(false);
   const [galponId, setGalponId] = useState<number | null>(null);
+  // Situación del vacío sanitario de cada galpón (Bioseguridad), para avisar al abrir un lote.
+  const [estadosGalpon, setEstadosGalpon] = useState<Record<number, { estado: string; texto: string }>>({});
+  useEffect(() => {
+    api<{ granjas: { galpones: { id: number; estado: string; texto: string }[] }[] }>("/bioseguridad")
+      .then((d) => setEstadosGalpon(Object.fromEntries(d.granjas.flatMap((g) => g.galpones.map((gp) => [gp.id, gp])))))
+      .catch(() => setEstadosGalpon({}));
+  }, []);
   const [linea, setLinea] = useState("Cobb 500");
   const [catalogo, setCatalogo] = useState<CatalogoLotes | null>(null);
   const [vacunasIncubadora, setVacunasIncubadora] = useState<string[]>([]);
@@ -163,7 +170,13 @@ export default function Lotes() {
     try {
       const panel = await api<PanelLote>(`/lotes/${lote.id}/panel`);
       setVivas(panel.aves_vivas);
-      setCierre((c) => ({ ...c, aves: String(panel.aves_vivas), pollitos: lote.costo_pollitos != null ? String(lote.costo_pollitos) : c.pollitos }));
+      setCierre((c) => ({
+        ...c,
+        aves: String(panel.aves_vivas),
+        pollitos: lote.costo_pollitos != null ? String(lote.costo_pollitos) : c.pollitos,
+        // Lo que costaron las entregas de alimento registradas en el inventario.
+        alimento: panel.inventario?.costo_total != null ? String(panel.inventario.costo_total) : c.alimento,
+      }));
     } catch (err) {
       setError(mensajeError(err, "No se pudo preparar el cierre"));
     }
@@ -198,6 +211,14 @@ export default function Lotes() {
       setError(mensajeError(err, "No se pudo cerrar el lote"));
     } finally {
       setGuardando(false);
+    }
+  }
+
+  async function bajarSanitario(lote: Lote) {
+    try {
+      await descargar(`/lotes/${lote.id}/informe-sanitario.pdf`, `informe-sanitario-lote-${lote.id}.pdf`);
+    } catch (err) {
+      avisar(mensajeError(err, "No se pudo descargar el informe sanitario"), "riesgo");
     }
   }
 
@@ -284,6 +305,7 @@ export default function Lotes() {
                         <>
                           <button className="link-button" type="button" onClick={() => bajar(lote, "pdf")}>PDF</button>
                           <button className="link-button" type="button" onClick={() => bajar(lote, "xlsx")}>Excel</button>
+                          <button className="link-button" type="button" onClick={() => bajarSanitario(lote)}>Sanitario</button>
                         </>
                       )}
                     </td>
@@ -312,6 +334,16 @@ export default function Lotes() {
             <span><b>Todos los galpones están ocupados.</b> Cierra el lote activo de un galpón (o agrega un galpón nuevo) para abrir otro.</span>
           </div>
         )}
+        {(() => {
+          // Vacío sanitario del galpón elegido: se avisa, pero la decisión de abrir es del productor.
+          const sanitario = galponId ? estadosGalpon[galponId] : undefined;
+          return sanitario && ["SIN_LIMPIEZA", "INCOMPLETA", "EN_VACIO"].includes(sanitario.estado) ? (
+            <div className="aviso alerta">
+              <Icon name="aviso" />
+              <span><b>Vacío sanitario:</b> {sanitario.texto} <Link to="/bioseguridad">Ver bioseguridad</Link></span>
+            </div>
+          ) : null;
+        })()}
         <Seccion titulo="1. Galpón y línea" marco>
           <Campo label="Galpón" ancho info="Un galpón solo puede tener un lote activo; los ocupados aparecen deshabilitados.">
             <select value={galponId ?? ""} onChange={(e) => {

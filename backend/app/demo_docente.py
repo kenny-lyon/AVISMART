@@ -12,10 +12,12 @@ Deja:
     con la carencia ya cumplida.
   - Galpón 02: campaña anterior Ross 308 CERRADA, con su resultado económico y reportes.
   - Galpón 03: libre, para abrir un lote en vivo.
+  - Tres campañas cerradas más antiguas (Cobb 500, Ross 308 con brote, Hubbard con heladas) para el comparativo.
 Solo toca los datos productivos de «Demostración»; las cuentas y los demás clientes no se modifican.
 Antes de cambiar nada guarda una copia de la base en backend/respaldos/.
 """
 import json
+import math
 import random
 import shutil
 import uuid
@@ -31,18 +33,27 @@ from .models import (
     Alerta,
     CambioAlimento,
     CierreLote,
+    EntregaAlimento,
     FaseAlimento,
     Galpon,
     Granja,
     LecturaAmbiental,
     Lote,
     Organizacion,
+    IngresoMedicamento,
+    InspeccionBioseguridad,
+    SalidaMedicamento,
+    LimpiezaGalpon,
     MedicionOxigeno,
+    MuestraLaboratorio,
+    PlanVacunaCliente,
+    ProtocoloTratamiento,
     RegistroDiario,
     RevisionBajas,
     Tratamiento,
     Usuario,
     Vacunacion,
+    VisitaTecnica,
 )
 from .pesaje import estadisticas
 from .security import establecer_clave, verify_password
@@ -78,6 +89,194 @@ def _muestra_semanal(dia: int, peso: float) -> dict:
     pesos = [round(p + ajuste) for p in crudos]
     e = estadisticas(pesos)
     return {"muestra_aves": 50, "muestra_cv": e["cv"], "uniformidad_pct": e["uniformidad"], "muestra_pesos": json.dumps({"mixto": pesos})}
+
+
+def _medicamentos_demo(db, organizacion_id: int, lotes: list, hoy: date, operario: Usuario):
+    """Almacén de medicamentos: los usados en los tratamientos (con trazabilidad), uno por vencer, uno vencido y uno sin usar."""
+    db.flush()
+    tratamientos = {t.medicamento: t for t in db.query(Tratamiento).filter(Tratamiento.lote_id.in_([l.id for l in lotes]))}
+    for medicamento, lote_fab, ingreso_atras, vence_en, cantidad, unidad, usos in (
+        ("Amoxicilina", "AMX-2403", 95, 400, 2, "kg", [("Amoxicilina", 1.4)]),
+        ("Enrofloxacina 10 %", "EN2409B", 20, 540, 2, "L", [("Enrofloxacina 10 %", 1.2)]),
+        ("Doxiciclina", "DX-1187", 60, 20, 1, "kg", []),
+        ("Vitaminas AD3E + electrolitos", "VT-0921", 150, -5, 3, "L", [("Descarte", 0)]),
+        ("Toltrazuril", "TZ-5530", 30, 700, 1, "L", []),
+    ):
+        ingreso = IngresoMedicamento(
+            organizacion_id=organizacion_id, medicamento=medicamento, lote_fabricante=lote_fab, vencimiento=hoy + timedelta(days=vence_en),
+            cantidad=cantidad, unidad=unidad, proveedor="Distribuidora Veterinaria del Sur", registro_senasa="",
+            documento=f"F001-{2000 + ingreso_atras}", fecha_ingreso=hoy - timedelta(days=ingreso_atras), usuario_id=operario.id,
+            creado_en=_momento(hoy - timedelta(days=ingreso_atras), 10))
+        db.add(ingreso)
+        db.flush()
+        for destino, usado in usos:
+            t = tratamientos.get(destino)
+            if t and usado:
+                db.add(SalidaMedicamento(ingreso_id=ingreso.id, fecha=t.fecha_inicio, cantidad=usado, tratamiento_id=t.id, motivo="",
+                                         usuario_id=operario.id, creado_en=_momento(t.fecha_inicio, 8)))
+    # Las vitaminas vencidas se usaron en parte antes de vencer (estrés por calor), sin tratamiento registrado.
+    vitaminas = db.query(IngresoMedicamento).filter(IngresoMedicamento.organizacion_id == organizacion_id,
+                                                    IngresoMedicamento.lote_fabricante == "VT-0921").one()
+    db.add(SalidaMedicamento(ingreso_id=vitaminas.id, fecha=hoy - timedelta(days=120), cantidad=2, tratamiento_id=None,
+                             motivo="Estrés por calor en la campaña anterior", usuario_id=operario.id, creado_en=_momento(hoy - timedelta(days=120), 8)))
+
+
+def _bioseguridad_demo(db, granja: Granja, galpones: list, hoy: date, operario: Usuario, veterinario: Usuario):
+    """Dos inspecciones (con mejora) y la limpieza completa de los galpones 02 y 03 tras su último lote."""
+    from .bioseguridad import TODOS, puntaje
+    for atras, fallas, nota in (
+        (62, {"Registro de visitas al día", "Arco o rodiluvio de desinfección de vehículos operativo", "Mallas antipájaros completas",
+              "Cama seca, sin zonas apelmazadas"}, "Reparar mallas del galpón 02 y habilitar el arco de desinfección antes del próximo lote."),
+        (10, {"Arco o rodiluvio de desinfección de vehículos operativo", "Cama seca, sin zonas apelmazadas"},
+         "Mejoró el control de visitas y las mallas. Falta el arco de desinfección; la cama junto a bebederos sigue húmeda."),
+    ):
+        respuestas = {p: ("NO" if p in fallas else "SI") for p in TODOS}
+        respuestas["Sin otras aves ni animales domésticos dentro de la granja"] = "SI"
+        db.add(InspeccionBioseguridad(granja_id=granja.id, fecha=hoy - timedelta(days=atras), respuestas=json.dumps(respuestas),
+                                      puntaje=puntaje(respuestas), observaciones=nota, usuario_id=veterinario.id,
+                                      creada_en=_momento(hoy - timedelta(days=atras), 11)))
+    db.flush()
+    for galpon in galpones[1:]:
+        ultimo = db.query(Lote).filter(Lote.galpon_id == galpon.id, Lote.estado == "CERRADO").order_by(Lote.fecha_cierre.desc()).first()
+        if ultimo is None:
+            continue
+        salida = ultimo.fecha_cierre
+        pasos = {"retiro_cama": 1, "lavado": 3, "desinfeccion": 4, "roedores": 4, "encalado": 6, "cama_nueva": 12, "desinfeccion_final": 13}
+        db.add(LimpiezaGalpon(galpon_id=galpon.id, pasos=json.dumps({p: (salida + timedelta(days=d)).isoformat() for p, d in pasos.items()}),
+                              desinfectante="Amonio cuaternario 1:200 y cal viva en pisos", observaciones="",
+                              usuario_id=operario.id, creada_en=_momento(salida + timedelta(days=13), 16)))
+
+
+def _laboratorio_demo(db, lote: Lote, hoy: date, veterinario: Usuario):
+    """Serologías al día 1 (anticuerpos maternos) y al día 28 (respuesta a la vacuna), el cultivo del brote, el agua y una muestra pendiente."""
+    ingreso = lote.fecha_ingreso
+    lab = "Laboratorio de diagnóstico veterinario (Arequipa)"
+    def muestra(tipo, prueba, dia, n, motivo, dias_resultado=None, titulos=None, resultado=None, detalle="", interpretacion=""):
+        toma = ingreso + timedelta(days=dia)
+        db.add(MuestraLaboratorio(
+            lote_id=lote.id, tipo=tipo, prueba=prueba, laboratorio=lab, fecha_toma=toma, muestras=n, motivo=motivo,
+            estado="RESULTADO" if dias_resultado is not None else "ENVIADA",
+            fecha_resultado=toma + timedelta(days=dias_resultado) if dias_resultado is not None else None,
+            titulos=json.dumps(titulos) if titulos else None, resultado=resultado, detalle=detalle, interpretacion=interpretacion,
+            veterinario_id=veterinario.id, creada_en=_momento(toma, 10)))
+    muestra("SEROLOGIA", "ELISA Newcastle", 1, 20, "Anticuerpos maternos al llegar.", 5,
+            [4200, 5100, 3900, 6100, 4800, 2900, 5600, 4400, 3700, 5200, 4600, 3300, 6800, 4100, 5000, 3600, 4900, 5400, 2700, 4300],
+            interpretacion="Buena inmunidad materna y pareja: confirma la vacunación al día 1 y el refuerzo al día 18.")
+    muestra("SEROLOGIA", "ELISA Newcastle", 28, 20, "Respuesta al refuerzo La Sota del día 18.", 5,
+            [6400, 7100, 5900, 6800, 7600, 5200, 6900, 6100, 7300, 5800, 6600, 7000, 6200, 5500, 7800, 6300, 6700, 5700, 7200, 6000],
+            interpretacion="Seroconversión clara frente al día 1 y CV bajo: la vacuna llegó pareja a todo el lote.")
+    muestra("SEROLOGIA", "ELISA Gumboro (IBD)", 1, 20, "Anticuerpos maternos para definir la fecha de vacunación.", 5,
+            [5300, 6100, 4700, 5800, 3900, 6400, 5100, 4500, 5600, 4900, 6700, 4200, 5400, 5900, 3600, 5000, 6200, 4800, 5500, 4400],
+            interpretacion="Maternos altos: se vacuna al día 14 con cepa intermedia, como indica el plan.")
+    muestra("SEROLOGIA", "ELISA Gumboro (IBD)", 28, 20, "Respuesta a las dosis de los días 14 y 21.", 5,
+            [3100, 4600, 2200, 5200, 3800, 1900, 4400, 2800, 5600, 3300, 2500, 4900, 3600, 1700, 4200, 3000, 5300, 2600, 3900, 4100],
+            interpretacion="Respuesta presente, menos pareja que la de Newcastle: en la próxima campaña revisar el cloro del agua al vacunar y que se consuma en 2 horas.")
+    muestra("BACTERIOLOGIA", "Cultivo y antibiograma (E. coli)", 24, 4, "Brote del día 24: hígado y sacos aéreos de 4 aves.", 3,
+            resultado="POSITIVO", detalle="E. coli aislada. Sensible a enrofloxacina, florfenicol y amoxicilina; resistente a oxitetraciclina y doxiciclina.",
+            interpretacion="Confirma la colibacilosis. La enrofloxacina indicada es adecuada; no usar tetraciclinas en este galpón.")
+    muestra("AGUA", "Análisis microbiológico del agua", 30, 2, "Control del agua tras el brote (tanque y final de línea).", 4,
+            resultado="NEGATIVO", detalle="Coliformes totales y E. coli no detectados.",
+            interpretacion="Agua apta. Mantener la cloración en 3 ppm.")
+    muestra("SEROLOGIA", "ELISA Bronquitis infecciosa (IBV)", (hoy - ingreso).days - 2, 20, "Control antes de la saca.")
+
+
+def _protocolos_demo(db, organizacion_id: int, veterinario: Usuario):
+    """Recetas modelo del veterinario y el plan de vacunación del cliente (el mismo que siguió el lote actual)."""
+    for diagnostico, medicamento, dosis, dias, carencia, indicaciones in (
+        ("Colibacilosis", "Enrofloxacina 10 %", "10 mg/kg", 5, 7, "Solo con necropsia compatible. Retirar la cama húmeda y revisar bebederos."),
+        ("Enfermedad respiratoria crónica", "Doxiciclina", "20 mg/kg", 5, 7, "Mejorar la ventilación mínima en la noche."),
+        ("Enteritis necrótica", "Amoxicilina", "20 mg/kg", 5, 3, "Revisar la calidad del alimento y la humedad de la cama."),
+        ("Coccidiosis clínica", "Toltrazuril", "7 mg/kg", 2, 18, "Ojo con la carencia larga: no usar en la última semana."),
+        ("Estrés por calor o por vacunación", "Vitaminas AD3E + electrolitos", "1 ml/L de agua", 3, 0, ""),
+    ):
+        db.add(ProtocoloTratamiento(organizacion_id=organizacion_id, diagnostico=diagnostico, medicamento=medicamento, dosis=dosis,
+                                    via="Agua de bebida", dias=dias, carencia=carencia, indicaciones=indicaciones,
+                                    creado_por=veterinario.id, creado_en=datetime.now()))
+    for vacuna, dia, nota in (("Gumboro (cepa intermedia)", 14, ""), ("Bronquitis infecciosa (H120 refuerzo)", 14, ""),
+                              ("Newcastle La Sota (refuerzo)", 18, ""), ("Gumboro (intermedia plus)", 21, "Zona con antecedentes de Gumboro.")):
+        db.add(PlanVacunaCliente(organizacion_id=organizacion_id, vacuna=vacuna, dia=dia, nota=nota))
+
+
+def _visitas_demo(db, lote: Lote, hoy: date, veterinario: Usuario):
+    """Visitas técnicas: una por el brote del día 24 (leída), una de rutina (sin leer) y una programada para mañana."""
+    ingreso = lote.fecha_ingreso
+    db.add(VisitaTecnica(
+        lote_id=lote.id, veterinario_id=veterinario.id, fecha=ingreso + timedelta(days=25), estado="REALIZADA", motivo="BAJAS",
+        motivo_detalle="Bajas del día 24: 28 aves.", estado_lote="ENFERMO", aves_muestra=10,
+        puntuaciones=json.dumps({"pododermatitis": [7, 2, 1], "marcha": [6, 2, 1, 1, 0, 0]}),
+        aves_necropsia=6, necropsia=json.dumps({"Aerosaculitis": 4, "Enteritis": 2, "Hígado graso o pálido": 3}),
+        instalaciones=json.dumps({"cama": "REGULAR", "bebederos": "MAL", "ventilacion": "BIEN", "amoniaco": "REGULAR"}),
+        hallazgos="Aerosaculitis fibrinosa y perihepatitis compatibles con colibacilosis. Bebederos goteando en la zona norte.",
+        recomendaciones="Iniciar enrofloxacina 10 mg/kg en el agua por 5 días (ya indicada). Regular la presión de los bebederos y retirar la cama húmeda.",
+        leida_en=_momento(ingreso + timedelta(days=25), 18), creada_en=_momento(ingreso + timedelta(days=24), 19),
+        realizada_en=_momento(ingreso + timedelta(days=25), 12)))
+    db.add(VisitaTecnica(
+        lote_id=lote.id, veterinario_id=veterinario.id, fecha=ingreso + timedelta(days=35), estado="REALIZADA", motivo="RUTINA",
+        estado_lote="SANO", aves_muestra=20,
+        puntuaciones=json.dumps({"pododermatitis": [12, 6, 2], "marcha": [11, 5, 3, 1, 0, 0], "tarso": [17, 3, 0], "plumaje": [10, 6, 4, 0]}),
+        aves_necropsia=3, necropsia=json.dumps({"Síndrome ascítico": 1}),
+        instalaciones=json.dumps({"cama": "REGULAR", "bebederos": "BIEN", "comederos": "BIEN", "ventilacion": "REGULAR", "temperatura": "BIEN"}),
+        hallazgos="Lote recuperado del cuadro respiratorio. Una baja con ascitis: esperable a 3849 m de altitud.",
+        recomendaciones="Mantener la ventilación mínima en las noches frías y voltear la cama en la zona de bebederos dos veces por semana.",
+        creada_en=_momento(ingreso + timedelta(days=35), 9), realizada_en=_momento(ingreso + timedelta(days=35), 11)))
+    db.add(VisitaTecnica(lote_id=lote.id, veterinario_id=veterinario.id, fecha=hoy + timedelta(days=1), estado="PROGRAMADA", motivo="RUTINA",
+                         motivo_detalle="Revisión antes de la saca: cojeras y pododermatitis.", creada_en=_momento(hoy, 8)))
+
+
+def _historial(db, galpones: list, hoy: date, operario: Usuario, productor: Usuario, veterinario: Usuario):
+    """Tres campañas cerradas más antiguas, para que el comparativo tenga con qué comparar."""
+    campanas = (
+        # galpón, línea, días antes de hoy, recibidos, eventos, precio del alimento, precio de venta, observación
+        (0, "Cobb 500", 300, 5800, {}, 2.10, 6.00, "Buena campaña de verano."),
+        (2, "Ross 308", 250, 4800, {12: {"muertes": 70}, 13: {"muertes": 55}}, 2.15, 5.80, "Brote respiratorio en la semana 2."),
+        (1, "Hubbard", 200, 4900, {30: {"peso": 0.9}}, 2.20, 6.10, "Heladas en julio: retraso de peso en la semana 5."),
+    )
+    for indice, linea, atras, recibidos, eventos, precio_alimento, precio_venta, nota in campanas:
+        ingreso = hoy - timedelta(days=atras)
+        lote = Lote(galpon_id=galpones[indice].id, linea=linea, fecha_ingreso=ingreso, poblacion_inicial=recibidos - 30,
+                    peso_objetivo_g=2900, proveedor="Redondos", guia=f"T002-{1000 + atras:06d}", sexo="MIXTO", cantidad_recibida=recibidos,
+                    descarte_llegada=30, peso_llegada_g=42, precio_pollito=2.10, edad_saca_dias=42, observaciones="", estado="ACTIVO")
+        db.add(lote)
+        db.flush()
+        alimento, peso, vivas = _campana(db, lote, 42, operario, productor, eventos)
+        faena = ingreso + timedelta(days=42)
+        peso_total = round(vivas * peso / 1000 * 0.98)
+        costos = {"costo_pollitos": round(recibidos * 2.10, 2), "costo_alimento": round(alimento * precio_alimento, 2),
+                  "costo_sanidad": 900.0, "otros_costos": 4300.0}
+        ingreso_venta = round(peso_total * precio_venta, 2)
+        total = round(sum(costos.values()), 2)
+        db.add(CierreLote(lote_id=lote.id, fecha_cierre=faena, aves_vendidas=vivas, peso_total_kg=peso_total, precio_venta_kg=precio_venta,
+                          peso_canal_kg=round(peso_total * 0.73, 1), ingreso_total=ingreso_venta, total_costos=total,
+                          margen=round(ingreso_venta - total, 2), observaciones=nota, cerrado_por=productor.id,
+                          created_at=_momento(faena, 17), **costos))
+        lote.estado = "CERRADO"
+        lote.fecha_cierre = faena
+        _atender_alertas(db, lote, faena, productor, veterinario)
+
+
+PRECIO_KG = {"Preinicio": 2.90, "Inicio": 2.70, "Crecimiento": 2.50, "Acabado": 2.40, "Retiro": 2.35}
+
+
+def _entregas_alimento(db, lote: Lote, operario: Usuario):
+    """Entregas de 2 t por tipo de alimento, unos días antes de que se necesiten. Deja alimento para unos 5 días."""
+    db.flush()
+    registros = db.query(RegistroDiario).filter(RegistroDiario.lote_id == lote.id).order_by(RegistroDiario.fecha).all()
+    por_fase: dict[str, list] = {}
+    for r in registros:
+        por_fase.setdefault(r.fase_alimento or "Inicio", []).append(r)
+    ultima = registros[-1].fase_alimento or "Inicio"
+    guia = 4300
+    for fase, lista in por_fase.items():
+        total = sum(r.alimento_kg for r in lista) + (lista[-1].alimento_kg * 5 if fase == ultima else 0)
+        partes = max(1, math.ceil(total / 2000))
+        for i in range(partes):
+            kg = math.ceil(total / partes / 50) * 50  # sacos de 50 kg
+            # Cada entrega llega un día antes del tramo de la fase que cubre.
+            llegada = max(lista[len(lista) * i // partes].fecha - timedelta(days=1), lote.fecha_ingreso)
+            guia += 1
+            db.add(EntregaAlimento(lote_id=lote.id, fecha=llegada, fase=fase, kg=kg, costo_total=round(kg * PRECIO_KG.get(fase, 2.5), 2),
+                                   proveedor="Molino del Altiplano", guia=f"EG01-{guia:06d}", usuario_id=operario.id,
+                                   creada_en=_momento(llegada, 9)))
 
 
 def _momento(dia: date, hora: int, minuto: int = 0) -> datetime:
@@ -384,7 +583,15 @@ def preparar() -> None:
         _atender_alertas(db, actual, hoy - timedelta(days=2), productor, veterinario)
         _revisar_bajas(db, actual, hoy - timedelta(days=2), veterinario)
         _oximetria(db, actual, 40, veterinario)
+        _entregas_alimento(db, actual, operario)
         _evidencias_demo(db, actual, productor)
+        # Al final: usa el mismo generador aleatorio y así no cambia ninguna cifra de las campañas de arriba.
+        _historial(db, galpones, hoy, operario, productor, veterinario)
+        _visitas_demo(db, actual, hoy, veterinario)
+        _protocolos_demo(db, organizacion.id, veterinario)
+        _laboratorio_demo(db, actual, hoy, veterinario)
+        _bioseguridad_demo(db, granja, galpones, hoy, operario, veterinario)
+        _medicamentos_demo(db, organizacion.id, [anterior, actual], hoy, operario)
 
         db.commit()
         print(f"Respaldo previo: {respaldo}")

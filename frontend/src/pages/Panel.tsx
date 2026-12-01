@@ -65,7 +65,9 @@ export default function PanelPage() {
   const diferencia = pesaje?.peso ? (pesaje.peso / pesaje.esperado - 1) * 100 : 0;
   const pesoBajo = pesaje !== null && diferencia < -10;
   const diasSinPesar = pesaje ? panel.dia_vida - pesaje.dia : null;
-  const atencion = panel.carencias.length + panel.vacunas_vencidas.length;
+  const inv = panel.inventario;
+  const pocoAlimento = activo && inv?.alcanza_dias != null && inv.alcanza_dias < inv.dias_aviso;
+  const atencion = panel.carencias.length + panel.vacunas_vencidas.length + (pocoAlimento ? 1 : 0);
 
   return (
     <>
@@ -203,9 +205,21 @@ export default function PanelPage() {
         <div className="rejilla">
           <Caja titulo="Atención" descripcion={atencion ? `${atencion} punto(s) por revisar` : "Sin pendientes sanitarios"}>
             {atencion === 0 ? (
-              <p className="muted" style={{ margin: 0 }}>No hay carencias activas ni vacunas vencidas.</p>
+              <p className="muted" style={{ margin: 0 }}>
+                No hay carencias activas ni vacunas vencidas.
+                {inv?.alcanza_dias != null && activo && <> El alimento alcanza para {num(inv.alcanza_dias, 1)} días.</>}
+              </p>
             ) : (
               <div className="lista-avisos">
+                {pocoAlimento && (
+                  <div className="aviso riesgo">
+                    <Icon name="alimento" />
+                    <span>
+                      {inv!.existencias_kg <= 0 ? <>El inventario de alimento está <b>agotado</b>.</> : <>Alimento para <b>{num(inv!.alcanza_dias!, 1)} días</b> ({num(inv!.existencias_kg)} kg).</>}{" "}
+                      <Link to="/alimentacion">Ver inventario</Link>
+                    </span>
+                  </div>
+                )}
                 {panel.carencias.map((c) => (
                   <div className="aviso alerta" key={`c${c.id}`}>
                     <Icon name="sanidad" />

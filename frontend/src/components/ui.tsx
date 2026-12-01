@@ -34,6 +34,7 @@ const PATHS = {
   ubicacion: "M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   papelera: "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6",
   flecha: "M5 12h14M13 6l6 6-6 6",
+  calendario: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -122,7 +123,7 @@ const TONOS: Record<string, string> = {
   ACTIVO: "ok", ACTIVA: "ok", VALIDADA: "ok", ATENDIDA: "ok", CONTACTADA: "ok", CLIENTE: "acento", ENVIADA: "ok",
   PENDIENTE: "alerta", INDICADO: "alerta", NUEVA: "alerta", VISTA: "info", OBSERVADA: "riesgo", VENCIDA: "riesgo", SOSPECHOSA: "riesgo", PROGRAMADA: "info", APLICADA: "acento", SUSPENDIDA: "riesgo",
   CERRADO: "neutro", DESCARTADA: "neutro", BAJA: "neutro", INACTIVO: "neutro", FALLIDA: "riesgo",
-  SALUD: "riesgo", RECORDATORIO: "alerta", AMBIENTE: "info", CRECIMIENTO: "acento", VISITA: "alerta",
+  SALUD: "riesgo", RECORDATORIO: "alerta", AMBIENTE: "info", CRECIMIENTO: "acento", VISITA: "alerta", ALIMENTO: "alerta",
 };
 
 export function Estado({ valor, texto }: { valor: string; texto?: string }) {

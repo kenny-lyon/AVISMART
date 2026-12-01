@@ -12,9 +12,18 @@ from sqlalchemy.orm import Session
 
 from .logic import clave_umbral
 from .models import (
+    EntregaAlimento,
     FotoGalpon,
     MedicionOxigeno,
+    IngresoMedicamento,
+    InspeccionBioseguridad,
+    LimpiezaGalpon,
+    SalidaMedicamento,
+    MuestraLaboratorio,
     PesadaBalanza,
+    PlanVacunaCliente,
+    ProtocoloTratamiento,
+    VisitaTecnica,
     RevisionBajas,
     AdjuntoLote,
     AccesoUsuario,
@@ -75,7 +84,11 @@ def _consultas(db: Session, organizacion: Organizacion) -> dict:
     por_lote = lambda modelo: db.query(modelo).filter(modelo.lote_id.in_(ids["lotes"] or [0]))  # noqa: E731
     usuarios = db.query(Usuario).filter(Usuario.organizacion_id == organizacion.id)
     correos = [u.email for u in usuarios]
+    ingresos = db.query(IngresoMedicamento).filter(IngresoMedicamento.organizacion_id == organizacion.id)
     return {
+        # Las salidas apuntan a tratamientos e ingresos: van primero.
+        "salidas_medicamento": db.query(SalidaMedicamento).filter(SalidaMedicamento.ingreso_id.in_([i.id for i in ingresos] or [0])),
+        "ingresos_medicamento": ingresos,
         "alertas": por_lote(Alerta),
         "adjuntos_lote": db.query(AdjuntoLote).filter(AdjuntoLote.organizacion_id == organizacion.id),
         "fases_alimento": por_lote(FaseAlimento),
@@ -83,15 +96,22 @@ def _consultas(db: Session, organizacion: Organizacion) -> dict:
         "revisiones_bajas": por_lote(RevisionBajas),
         "mediciones_oxigeno": por_lote(MedicionOxigeno),
         "fotos_galpon": db.query(FotoGalpon).filter(FotoGalpon.galpon_id.in_(ids["galpones"] or [0])),
+        "entregas_alimento": por_lote(EntregaAlimento),
+        "visitas_tecnicas": por_lote(VisitaTecnica),
+        "muestras_laboratorio": por_lote(MuestraLaboratorio),
         "pesadas_balanza": db.query(PesadaBalanza).filter(PesadaBalanza.galpon_id.in_(ids["galpones"] or [0])),
         "registros_diarios": por_lote(RegistroDiario),
         "vacunaciones": por_lote(Vacunacion),
         "tratamientos": por_lote(Tratamiento),
         "cierres_lote": por_lote(CierreLote),
+        "limpiezas_galpon": db.query(LimpiezaGalpon).filter(LimpiezaGalpon.galpon_id.in_(ids["galpones"] or [0])),
+        "inspecciones_bioseguridad": db.query(InspeccionBioseguridad).filter(InspeccionBioseguridad.granja_id.in_(ids["granjas"] or [0])),
         "lecturas_ambientales": db.query(LecturaAmbiental).filter(LecturaAmbiental.galpon_id.in_(ids["galpones"] or [0])),
         "lotes": db.query(Lote).filter(Lote.id.in_(ids["lotes"] or [0])),
         "galpones": db.query(Galpon).filter(Galpon.id.in_(ids["galpones"] or [0])),
         "granjas": db.query(Granja).filter(Granja.id.in_(ids["granjas"] or [0])),
+        "protocolos_tratamiento": db.query(ProtocoloTratamiento).filter(ProtocoloTratamiento.organizacion_id == organizacion.id),
+        "plan_vacunas_cliente": db.query(PlanVacunaCliente).filter(PlanVacunaCliente.organizacion_id == organizacion.id),
         "accesos_usuario": db.query(AccesoUsuario).filter(or_(
             AccesoUsuario.usuario_id.in_([u.id for u in usuarios] or [0]), AccesoUsuario.organizacion_id == organizacion.id)),
         "intentos_login": db.query(IntentoLogin).filter(IntentoLogin.email.in_(correos or [""])),

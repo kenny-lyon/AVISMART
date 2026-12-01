@@ -38,6 +38,26 @@ export type MuestraPeso =
   | ({ tipo: "INDIVIDUAL"; fecha: string; origen: "MANUAL" | "BALANZA"; por_sexo: { machos?: EstadisticaPeso; hembras?: EstadisticaPeso } | null } & EstadisticaPeso)
   | { tipo: "GRUPO"; fecha: string; aves: number; promedio: number; grupos: { aves: number; kg: number }[] };
 
+export type InventarioResumen = {
+  desde: string;
+  recibido_kg: number;
+  consumido_kg: number;
+  existencias_kg: number;
+  consumo_diario_kg: number | null;
+  alcanza_dias: number | null;
+  dias_aviso: number;
+  por_fase: { fase: string; recibido_kg: number; consumido_kg: number; existencias_kg: number }[];
+  sin_tipo_kg: number;
+  costo_total: number | null;
+  entregas_sin_costo: number;
+};
+
+export type EntregaAlimento = {
+  id: number; fecha: string; fase: string; kg: number; costo_total: number | null; proveedor: string; guia: string; usuario: string;
+};
+
+export type Inventario = { activo: boolean; fases: string[]; resumen: InventarioResumen | null; entregas: EntregaAlimento[] };
+
 export type Balanza = {
   fecha: string;
   en_linea?: boolean;
@@ -167,6 +187,7 @@ export type Alerta = {
   creada_en: string;
   notificacion_estado: string;
   notificacion_error: string;
+  correo_estado: string;
   notificada_en: string | null;
 };
 
@@ -229,6 +250,7 @@ export type Panel = {
     metodo_sugerido: "GRUPO" | "INDIVIDUAL";
   };
   balanza: Balanza | null;
+  inventario: InventarioResumen | null;
   prediccion: Prediccion | null;
   lectura: {
     co2_ppm: number | null;
@@ -365,6 +387,11 @@ export function terminarSoporte() {
 export function cerrarSesionLocal() {
   localStorage.removeItem(TOKEN);
   localStorage.removeItem(TOKEN_PLATAFORMA);
+  // Copias para trabajar sin señal (offline.ts): los datos de la granja no quedan en el equipo.
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const clave = localStorage.key(i);
+    if (clave?.startsWith("avismart_copia_")) localStorage.removeItem(clave);
+  }
 }
 
 export class ApiError extends Error {
@@ -452,7 +479,7 @@ export function hoyLocal() {
 
 /** Primera pantalla de cada cuenta después de entrar. */
 export function inicio(usuario: Usuario) {
-  return usuario.rol === "PLATAFORMA" ? "/plataforma/clientes" : "/panel";
+  return usuario.rol === "PLATAFORMA" ? "/plataforma/clientes" : usuario.rol === "VETERINARIO" ? "/veterinario" : "/panel";
 }
 
 export function fecha(iso: string) {

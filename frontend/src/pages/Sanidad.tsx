@@ -4,6 +4,8 @@ import { api, fecha, hoyLocal, num, type Tratamiento, type Vacuna } from "../api
 import { useAuth } from "../auth";
 import { Campo, Drawer, DrawerForm, Estado, Icon, PageHeader, Panel, Seccion, Tabs, Vacio, mensajeError, useToast } from "../components/ui";
 import Oximetria from "../components/Oximetria";
+import UsoAntibioticos from "../components/UsoAntibioticos";
+import type { Protocolo } from "./Protocolos";
 import { useLote } from "../lote";
 import { valorCampo } from "../textos";
 
@@ -28,7 +30,11 @@ export default function Sanidad() {
   const { usuario } = useAuth();
   const { loteId, resumen } = useLote();
   const avisar = useToast();
-  const [pestana, setPestana] = useState("tratamientos");
+  // Desde la bandeja del veterinario se puede llegar a una pestaña concreta (?pestana=vacunas).
+  const [pestana, setPestana] = useState(() => {
+    const pedida = new URLSearchParams(window.location.search).get("pestana");
+    return pedida && ["tratamientos", "vacunas", "oximetria"].includes(pedida) ? pedida : "tratamientos";
+  });
   const [oximetrias, setOximetrias] = useState<number | null>(null);
   const [vacunas, setVacunas] = useState<Vacuna[]>([]);
   const [tratamientos, setTratamientos] = useState<Tratamiento[]>([]);
@@ -108,6 +114,32 @@ export default function Sanidad() {
     cargar().catch((err) => avisar(mensajeError(err), "riesgo"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loteId]);
+
+  // Recetas modelo del veterinario (Protocolos).
+  const [protocolos, setProtocolos] = useState<Protocolo[]>([]);
+  useEffect(() => {
+    if (esVet) api<{ tratamientos: Protocolo[] }>("/protocolos").then((d) => setProtocolos(d.tratamientos)).catch(() => setProtocolos([]));
+  }, [esVet]);
+
+  function usarProtocolo(id: string) {
+    const p = protocolos.find((x) => String(x.id) === id);
+    if (!p) return;
+    const diagnostico = `${p.diagnostico}${p.indicaciones ? `. ${p.indicaciones}` : ""}`.slice(0, 500);
+    setTrat({ ...trat, medicamento: p.medicamento, dosis: p.dosis, via: p.via, dias: String(p.dias), carencia: String(p.carencia), diagnostico });
+  }
+
+  async function aplicarPlan() {
+    if (!loteId) return;
+    try {
+      const r = await api<{ creadas: { vacuna: string }[]; omitidas: { vacuna: string; motivo: string }[] }>(`/lotes/${loteId}/vacunas/aplicar-plan`, { method: "POST" });
+      await cargar();
+      setPestana("vacunas");
+      const omitidas = r.omitidas.length ? ` Omitidas: ${r.omitidas.map((o) => `${o.vacuna} (${o.motivo})`).join("; ")}.` : "";
+      avisar(`${r.creadas.length} vacuna(s) programada(s) según el plan.${omitidas}`);
+    } catch (err) {
+      avisar(mensajeError(err, "No se aplicó el plan"), "riesgo");
+    }
+  }
 
   async function enviar(accion: () => Promise<unknown>, exito: string, cerrar: () => void) {
     setError("");
@@ -260,6 +292,11 @@ export default function Sanidad() {
         acciones={
           (puedeCargar || vetActivo) && (
             <>
+              {vetActivo && (
+                <button className="btn secondary" type="button" onClick={aplicarPlan} title="Programa las vacunas del plan del cliente que falten en este lote">
+                  <Icon name="calendario" /> Aplicar plan de vacunas
+                </button>
+              )}
               <button className="btn secondary" type="button" onClick={() => { setError(""); setNuevaVac(true); }}>
                 <Icon name="mas" /> Programar vacuna
               </button>
@@ -291,6 +328,8 @@ export default function Sanidad() {
           </span>
         </div>
       )}
+
+      {loteId && <UsoAntibioticos loteId={loteId} version={tratamientos.map((t) => t.id + t.estado).join()} />}
 
       <Panel sinPadding>
         <div className="barra-lista">
@@ -407,6 +446,16 @@ export default function Sanidad() {
         textoGuardar={esVet ? "Indicar tratamiento" : "Registrar tratamiento"}
         error={error}
       >
+        {esVet && protocolos.length > 0 && (
+          <Seccion titulo="Protocolo">
+            <Campo label="Usar un protocolo (opcional)" ancho ayuda="Llena la receta con tu protocolo; luego ajusta la fecha y las aves.">
+              <select value="" onChange={(e) => usarProtocolo(e.target.value)}>
+                <option value="">Elegir protocolo…</option>
+                {protocolos.map((p) => <option key={p.id} value={p.id}>{p.diagnostico} · {p.medicamento}</option>)}
+              </select>
+            </Campo>
+          </Seccion>
+        )}
         {esVet && (
           <Seccion titulo="Diagnóstico">
             <Campo label="Motivo de la indicación" ancho ayuda="Lo verán el productor y el operario junto con la receta.">

@@ -25,6 +25,13 @@ import Registro from "./pages/Registro";
 import Alimentacion from "./pages/Alimentacion";
 import Sanidad from "./pages/Sanidad";
 import Bajas from "./pages/Bajas";
+import Comparativo from "./pages/Comparativo";
+import BandejaVeterinario from "./pages/BandejaVeterinario";
+import Visitas from "./pages/Visitas";
+import Protocolos from "./pages/Protocolos";
+import Laboratorio from "./pages/Laboratorio";
+import Bioseguridad from "./pages/Bioseguridad";
+import Medicamentos from "./pages/Medicamentos";
 import Servicios from "./pages/Servicios";
 
 function Cargando() {
@@ -81,6 +88,13 @@ export default function App() {
         <Route path="/alimentacion" element={<Alimentacion />} />
         <Route path="/sanidad" element={<Sanidad />} />
         <Route path="/bajas" element={<Bajas />} />
+        <Route path="/comparativo" element={<Comparativo />} />
+        <Route path="/veterinario" element={<BandejaVeterinario />} />
+        <Route path="/visitas" element={<Visitas />} />
+        <Route path="/protocolos" element={<Protocolos />} />
+        <Route path="/laboratorio" element={<Laboratorio />} />
+        <Route path="/bioseguridad" element={<Bioseguridad />} />
+        <Route path="/medicamentos" element={<Medicamentos />} />
         <Route path="/camara" element={<Camara />} />
         <Route path="/alertas" element={<Alertas />} />
         <Route path="/lotes" element={<Lotes />} />

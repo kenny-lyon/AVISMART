@@ -7,7 +7,7 @@ import Layout, { type NavGrupo } from "./Layout";
 import { Icon, Panel, Vacio } from "./ui";
 
 /** Pantallas que necesitan un lote elegido para mostrar algo. */
-const NECESITAN_LOTE = ["/panel", "/registro", "/sanidad", "/bajas", "/alimentacion", "/camara"];
+const NECESITAN_LOTE = ["/panel", "/registro", "/sanidad", "/bajas", "/visitas", "/laboratorio", "/alimentacion", "/camara"];
 
 function SinLotes({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   return (
@@ -104,6 +104,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     {
       titulo: "Seguimiento",
       items: [
+        ...(puede("VETERINARIO") ? [{ to: "/veterinario", label: "Mi bandeja", icono: "check" as const }] : []),
         { to: "/panel", label: "Panel del lote", icono: "panel" as const },
         ...(puede("PRODUCTOR", "OPERARIO") ? [{ to: "/registro", label: "Registro del día", icono: "registro" as const }] : []),
         { to: "/alertas", label: "Alertas", icono: "alertas" as const, contador: abiertas, urgente: true },
@@ -115,6 +116,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       items: [
         { to: "/sanidad", label: "Vacunas y tratamientos", icono: "sanidad" },
         { to: "/bajas", label: "Revisión de bajas", icono: "ave" },
+        { to: "/visitas", label: "Visitas técnicas", icono: "calendario" },
+        { to: "/laboratorio", label: "Laboratorio", icono: "grafico" },
+        { to: "/protocolos", label: "Protocolos", icono: "registro" },
+        { to: "/bioseguridad", label: "Bioseguridad", icono: "llave" },
+        { to: "/medicamentos", label: "Libro de medicamentos", icono: "lotes" },
         { to: "/alimentacion", label: "Alimentación", icono: "alimento" },
       ],
     },
@@ -124,6 +130,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       titulo: "Gestión",
       items: [
         { to: "/lotes", label: "Lotes", icono: "lotes" },
+        { to: "/comparativo", label: "Comparativo", icono: "grafico" },
         { to: "/instalaciones", label: "Granjas y galpones", icono: "granjas" },
       ],
     });
@@ -138,6 +145,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <Layout
+      conPendientes
       subtitulo={resumen?.organizacion.nombre ?? "Engorde"}
       grupos={grupos}
       contexto={

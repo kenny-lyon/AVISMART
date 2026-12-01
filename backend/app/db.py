@@ -92,6 +92,13 @@ def ensure_schema() -> None:
             conn.execute(text("ALTER TABLE alertas ADD COLUMN notificacion_error TEXT DEFAULT ''"))
         if "notificada_en" not in alerta_cols:
             conn.execute(text("ALTER TABLE alertas ADD COLUMN notificada_en DATETIME"))
+        if alerta_cols and "correo_estado" not in alerta_cols:
+            conn.execute(text("ALTER TABLE alertas ADD COLUMN correo_estado VARCHAR(20) DEFAULT 'PENDIENTE'"))
+        if alerta_cols and "correo_en" not in alerta_cols:
+            conn.execute(text("ALTER TABLE alertas ADD COLUMN correo_en DATETIME"))
+        usuario_cols2 = {row[1] for row in conn.execute(text("PRAGMA table_info(usuarios)")).fetchall()}
+        if usuario_cols2 and "alertas_correo" not in usuario_cols2:
+            conn.execute(text("ALTER TABLE usuarios ADD COLUMN alertas_correo TEXT"))
         conn.execute(
             text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_registro_lote_fecha "

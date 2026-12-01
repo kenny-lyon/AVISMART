@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from . import evidencias
+from . import evidencias, visitas
 from .db import get_db
 from .logic import umbral_mortalidad
 from .models import AdjuntoLote, Alerta, RegistroDiario, RevisionBajas, Usuario
@@ -160,6 +160,9 @@ def revisar(registro_id: int, body: RevisionIn, db: Session = Depends(get_db), u
     nuevas = []
     dia = f"bajas del {registro.fecha:%d/%m/%Y}: {registro.mortalidad} aves"
     if body.dictamen == "VISITA":
+        # Queda en la agenda de visitas técnicas, donde el veterinario registrará su informe.
+        visitas.programar_desde_bajas(db, lote, usuario.id, fecha_visita, f"{dia.capitalize()}. Causa probable: {body.causa}."
+                                      + (f" {observaciones}" if observaciones else ""))
         nuevas.append(Alerta(
             lote_id=lote.id, tipo="VISITA", estado="NUEVA", requiere_veterinario=0, observacion="", creada_en=datetime.now(),
             mensaje=f"Visita del veterinario el {fecha_visita:%d/%m/%Y} ({dia}). Causa probable: {body.causa}."

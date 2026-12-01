@@ -47,6 +47,8 @@ class Usuario(Base):
     # Contacto para verificar la identidad si la cuenta se ve comprometida (opcionales).
     telefono: Mapped[str | None] = mapped_column(String(20), nullable=True)
     correo_alterno: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    # Alertas por correo: {"activo": bool, "tipos": [...]}. Vacío = lo que corresponde a su rol.
+    alertas_correo: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     organizacion: Mapped[Organizacion | None] = relationship(back_populates="usuarios")
     registros: Mapped[list["RegistroDiario"]] = relationship(back_populates="usuario")
@@ -314,6 +316,9 @@ class Alerta(Base):
     notificacion_estado: Mapped[str] = mapped_column(String(20), default="PENDIENTE")
     notificacion_error: Mapped[str] = mapped_column(Text, default="")
     notificada_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Correo: PENDIENTE · EN_ENVIO · ENVIADO · FALLIDO · NO_CONFIGURADO · SIN_DESTINATARIO
+    correo_estado: Mapped[str] = mapped_column(String(20), default="PENDIENTE")
+    correo_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     lote: Mapped[Lote] = relationship(back_populates="alertas")
 
 
@@ -365,6 +370,168 @@ class MedicionOxigeno(Base):
     spo2_minimo: Mapped[float | None] = mapped_column(Float, nullable=True)
     nota: Mapped[str] = mapped_column(Text, default="")
     veterinario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+
+
+class IngresoMedicamento(Base):
+    """Medicamento que entra al almacén de la granja, con su lote de fabricación y vencimiento (libro de medicamentos)."""
+
+    __tablename__ = "ingresos_medicamento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organizacion_id: Mapped[int] = mapped_column(ForeignKey("organizaciones.id"), index=True)
+    medicamento: Mapped[str] = mapped_column(String(120))
+    lote_fabricante: Mapped[str] = mapped_column(String(60))
+    vencimiento: Mapped[date] = mapped_column(Date)
+    cantidad: Mapped[float] = mapped_column(Float)
+    unidad: Mapped[str] = mapped_column(String(20))
+    proveedor: Mapped[str] = mapped_column(String(120), default="")
+    registro_senasa: Mapped[str] = mapped_column(String(40), default="")
+    documento: Mapped[str] = mapped_column(String(40), default="")  # guía o factura
+    fecha_ingreso: Mapped[date] = mapped_column(Date)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creado_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SalidaMedicamento(Base):
+    """Uso de un medicamento del almacén; si se liga a un tratamiento, queda la trazabilidad del lote del fármaco."""
+
+    __tablename__ = "salidas_medicamento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ingreso_id: Mapped[int] = mapped_column(ForeignKey("ingresos_medicamento.id"), index=True)
+    fecha: Mapped[date] = mapped_column(Date)
+    cantidad: Mapped[float] = mapped_column(Float)
+    tratamiento_id: Mapped[int | None] = mapped_column(ForeignKey("tratamientos.id"), nullable=True, index=True)
+    motivo: Mapped[str] = mapped_column(String(200), default="")  # si no es un tratamiento: descarte, devolución…
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creado_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class InspeccionBioseguridad(Base):
+    """Lista de control de bioseguridad de una granja: cada punto se cumple, no se cumple o no aplica."""
+
+    __tablename__ = "inspecciones_bioseguridad"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    granja_id: Mapped[int] = mapped_column(ForeignKey("granjas.id"), index=True)
+    fecha: Mapped[date] = mapped_column(Date)
+    respuestas: Mapped[str] = mapped_column(Text)  # JSON {punto: "SI" | "NO" | "NA"}
+    puntaje: Mapped[float] = mapped_column(Float)  # % de puntos cumplidos entre los que aplican
+    observaciones: Mapped[str] = mapped_column(Text, default="")
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class LimpiezaGalpon(Base):
+    """Limpieza y desinfección del galpón durante el vacío sanitario, entre un lote y el siguiente."""
+
+    __tablename__ = "limpiezas_galpon"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    galpon_id: Mapped[int] = mapped_column(ForeignKey("galpones.id"), index=True)
+    pasos: Mapped[str] = mapped_column(Text)  # JSON {paso: "AAAA-MM-DD"}
+    desinfectante: Mapped[str] = mapped_column(String(120), default="")
+    observaciones: Mapped[str] = mapped_column(Text, default="")
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class MuestraLaboratorio(Base):
+    """Muestra enviada al laboratorio y su resultado (serología con títulos, cultivo, PCR, parasitología o agua)."""
+
+    __tablename__ = "muestras_laboratorio"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lote_id: Mapped[int] = mapped_column(ForeignKey("lotes.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(20))  # SEROLOGIA · BACTERIOLOGIA · PCR · PARASITOLOGIA · AGUA · HISTOPATOLOGIA
+    prueba: Mapped[str] = mapped_column(String(120))
+    laboratorio: Mapped[str] = mapped_column(String(120), default="")
+    fecha_toma: Mapped[date] = mapped_column(Date)
+    muestras: Mapped[int] = mapped_column(Integer)  # aves sangradas, hisopos, órganos o frascos
+    motivo: Mapped[str] = mapped_column(Text, default="")
+    estado: Mapped[str] = mapped_column(String(20), default="ENVIADA")  # ENVIADA · RESULTADO
+    fecha_resultado: Mapped[date | None] = mapped_column(Date, nullable=True)
+    titulos: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON con los títulos de serología, ave por ave
+    resultado: Mapped[str | None] = mapped_column(String(20), nullable=True)  # POSITIVO · NEGATIVO · NO_CONCLUYENTE
+    detalle: Mapped[str] = mapped_column(Text, default="")  # agente aislado, antibiograma, conteo…
+    interpretacion: Mapped[str] = mapped_column(Text, default="")
+    veterinario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ProtocoloTratamiento(Base):
+    """Receta modelo del veterinario para un diagnóstico: se usa para indicar tratamientos con un clic."""
+
+    __tablename__ = "protocolos_tratamiento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organizacion_id: Mapped[int] = mapped_column(ForeignKey("organizaciones.id"), index=True)
+    diagnostico: Mapped[str] = mapped_column(String(120))
+    medicamento: Mapped[str] = mapped_column(String(120))
+    dosis: Mapped[str] = mapped_column(String(80))
+    via: Mapped[str] = mapped_column(String(40))
+    dias: Mapped[int] = mapped_column(Integer)
+    carencia: Mapped[int] = mapped_column(Integer)
+    indicaciones: Mapped[str] = mapped_column(Text, default="")
+    creado_por: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creado_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class PlanVacunaCliente(Base):
+    """Plan de vacunación propio del cliente: qué vacuna y a qué edad. Se aplica a cada lote nuevo."""
+
+    __tablename__ = "plan_vacunas_cliente"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organizacion_id: Mapped[int] = mapped_column(ForeignKey("organizaciones.id"), index=True)
+    vacuna: Mapped[str] = mapped_column(String(120))
+    dia: Mapped[int] = mapped_column(Integer)
+    nota: Mapped[str] = mapped_column(String(200), default="")
+
+
+class VisitaTecnica(Base):
+    """Visita del veterinario al galpón: puntuaciones de una muestra de aves, necropsia, hallazgos y recomendaciones."""
+
+    __tablename__ = "visitas_tecnicas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lote_id: Mapped[int] = mapped_column(ForeignKey("lotes.id"), index=True)
+    veterinario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    fecha: Mapped[date] = mapped_column(Date)
+    estado: Mapped[str] = mapped_column(String(20), default="PROGRAMADA")  # PROGRAMADA · REALIZADA
+    motivo: Mapped[str] = mapped_column(String(20), default="RUTINA")  # RUTINA · SEGUIMIENTO · BAJAS
+    motivo_detalle: Mapped[str] = mapped_column(Text, default="")
+    estado_lote: Mapped[str | None] = mapped_column(String(10), nullable=True)  # SANO · ENFERMO
+    aves_muestra: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # JSON: {"pododermatitis": [n0, n1, n2], ...} — cuántas aves recibieron cada puntaje.
+    puntuaciones: Mapped[str] = mapped_column(Text, default="{}")
+    # JSON: {"Síndrome ascítico": 3, ...} — aves necropsiadas con cada lesión.
+    necropsia: Mapped[str] = mapped_column(Text, default="{}")
+    aves_necropsia: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # JSON: {"cama": "BIEN", ...} — condiciones del galpón.
+    instalaciones: Mapped[str] = mapped_column(Text, default="{}")
+    hallazgos: Mapped[str] = mapped_column(Text, default="")
+    recomendaciones: Mapped[str] = mapped_column(Text, default="")
+    leida_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # cuando el productor confirmó la lectura
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
+    realizada_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class EntregaAlimento(Base):
+    """Alimento que llegó a la granja para un lote. El consumo sale del registro diario."""
+
+    __tablename__ = "entregas_alimento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lote_id: Mapped[int] = mapped_column(ForeignKey("lotes.id"), index=True)
+    fecha: Mapped[date] = mapped_column(Date)
+    fase: Mapped[str] = mapped_column(String(30))  # Preinicio, Inicio, Crecimiento, Acabado o Retiro
+    kg: Mapped[float] = mapped_column(Float)
+    costo_total: Mapped[float | None] = mapped_column(Float, nullable=True)  # S/, si se conoce
+    proveedor: Mapped[str] = mapped_column(String(120), default="")
+    guia: Mapped[str] = mapped_column(String(40), default="")
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
 
 
 class PesadaBalanza(Base):

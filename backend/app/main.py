@@ -58,7 +58,7 @@ from .models import (
     Usuario,
     Vacunacion,
 )
-from . import balanza, clima_local, evidencias, iot, notifications, oximetria, pesaje, prediccion, revision_bajas
+from . import alertas_correo, antimicrobianos, balanza, bandeja, bioseguridad, clima_local, comparativo, evidencias, inventario, iot, laboratorio, medicamentos, notifications, oximetria, pesaje, prediccion, protocolos, revision_bajas, visitas
 from .textos import GuiaRemision, NombreLugar, NombreLugarOpcional, NombrePersona
 from .notifications import estado_telegram, notificar_alertas, probar_telegram
 from .security import (
@@ -100,7 +100,17 @@ app.include_router(evidencias.router)
 app.include_router(revision_bajas.router)
 app.include_router(iot.router)
 app.include_router(balanza.router)
+app.include_router(inventario.router)
+app.include_router(comparativo.router)
+app.include_router(bandeja.router)
+app.include_router(visitas.router)
+app.include_router(antimicrobianos.router)
+app.include_router(protocolos.router)
+app.include_router(laboratorio.router)
+app.include_router(bioseguridad.router)
+app.include_router(medicamentos.router)
 app.include_router(oximetria.router)
+app.include_router(alertas_correo.router)
 
 # Nombres legibles de los campos para los mensajes de validación.
 CAMPOS = {
@@ -580,6 +590,7 @@ def _alerta(a: Alerta) -> dict:
         "notificacion_estado": a.notificacion_estado or "PENDIENTE",
         "notificacion_error": a.notificacion_error or "",
         "notificada_en": a.notificada_en.isoformat(timespec="minutes") if a.notificada_en else None,
+        "correo_estado": a.correo_estado or "PENDIENTE",
     }
 
 
@@ -1199,6 +1210,7 @@ def panel(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = Depend
     )
     data["pesaje"] = pesaje.resumen(lote, registros)
     data["balanza"] = balanza.resumen(db, lote) if lote.estado == "ACTIVO" else None
+    data["inventario"] = inventario.resumen(db, lote)
     data["agua_medidor_hoy_l"] = iot.agua_de_hoy(db, lote.galpon_id)
     data["umbral_mortalidad"] = umbral_mortalidad(db, organizacion_de(usuario))
     data["carencias"] = carencias_activas(db, lote.id)
@@ -1337,6 +1349,8 @@ def crear_registro(
     nuevas = evaluar_registro(db, lote, registro)
     previos = sorted([r for r in lote.registros if r.id != registro.id] + [registro], key=lambda r: r.fecha)
     nuevas += pesaje.evaluar(db, lote, registro, [r for r in previos if r.fecha <= registro.fecha])
+    db.flush()
+    nuevas += inventario.evaluar(db, lote, date.today())
     db.commit()
     notificar_alertas(db, nuevas)
     return {"ok": True, "alertas": [_alerta(a) for a in nuevas]}

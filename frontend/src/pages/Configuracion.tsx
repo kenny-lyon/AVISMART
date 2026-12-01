@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Rol } from "../api";
 import { useAuth } from "../auth";
+import AlertasCorreo from "../components/AlertasCorreo";
 import Cuentas from "../components/Cuentas";
 import MiCuenta from "../components/MiCuenta";
 import TelegramCliente from "../components/TelegramCliente";
@@ -24,7 +25,7 @@ export default function Configuracion() {
   const pestanas = [
     ...(personal ? [{ id: "cuentas", label: "Personal" }] : []),
     ...(veUmbral ? [{ id: "parametros", label: "Parámetros de alerta" }] : []),
-    ...(personal ? [{ id: "notificaciones", label: "Notificaciones" }] : []),
+    { id: "notificaciones", label: "Notificaciones" },
     { id: "cuenta", label: "Mi cuenta" },
   ];
   const pedida = new URLSearchParams(window.location.search).get("pestana");
@@ -81,7 +82,12 @@ export default function Configuracion() {
         />
       )}
 
-      {pestana === "notificaciones" && personal && <TelegramCliente />}
+      {pestana === "notificaciones" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          <AlertasCorreo />
+          {personal && <TelegramCliente />}
+        </div>
+      )}
 
       {pestana === "cuenta" && <MiCuenta />}
 

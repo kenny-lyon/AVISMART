@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, cerrarSesionLocal, guardarSesion, iniciarSoporte, leerToken, terminarSoporte, type Usuario } from "./api";
+import { conCopia } from "./offline";
 
 type AuthState = {
   usuario: Usuario | null;
@@ -23,8 +24,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setListo(true);
       return;
     }
-    api<Usuario>("/me")
-      .then(setUsuario)
+    // Sin señal se entra con la última copia del usuario: así se puede registrar en el galpón.
+    conCopia("usuario", () => api<Usuario>("/me"))
+      .then((r) => setUsuario(r.datos))
       .catch(() => cerrarSesionLocal())
       .finally(() => setListo(true));
   }, []);

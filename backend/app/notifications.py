@@ -5,6 +5,7 @@ las alertas de sus lotes. TELEGRAM_CHAT_ID es el canal de la plataforma (avisos 
 nunca recibe alertas de los clientes.
 """
 import json
+import logging
 import os
 import secrets
 from datetime import datetime, timedelta
@@ -16,12 +17,13 @@ from urllib.request import Request, urlopen
 from dotenv import load_dotenv
 from sqlalchemy.orm import Session
 
+from . import alertas_correo
 from .models import Alerta, Organizacion
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 MINUTOS_CODIGO = 30
-TIPOS = {"SALUD": "Salud", "RECORDATORIO": "Vacuna", "AMBIENTE": "Ambiente", "CRECIMIENTO": "Crecimiento", "VISITA": "Visita del veterinario"}
+TIPOS = {"SALUD": "Salud", "RECORDATORIO": "Vacuna", "AMBIENTE": "Ambiente", "CRECIMIENTO": "Crecimiento", "VISITA": "Visita del veterinario", "ALIMENTO": "Alimento"}
 
 
 def _token() -> str:
@@ -107,6 +109,11 @@ def notificar_alertas(db: Session, alertas: list[Alerta]) -> None:
         alerta.notificacion_error = error
         alerta.notificada_en = datetime.now() if ok else None
     db.commit()
+    try:
+        alertas_correo.notificar(db, alertas)
+    except Exception:  # un fallo del correo no debe deshacer el registro que creó la alerta
+        logging.getLogger("avismart.notifications").exception("No se pudieron preparar los correos de alerta")
+        db.rollback()
 
 
 # ------------------------------------------------------------------ vinculación de un cliente

@@ -3,7 +3,51 @@
 > vite --host 127.0.0.1 --port 5173 --strictPort
 
 
-  [32m[1mVITE[22m v6.4.4[39m  [2mready in [0m[1m2164[22m[2m[0m ms[22m
+  [32m[1mVITE[22m v6.4.4[39m  [2mready in [0m[1m992[22m[2m[0m ms[22m
 
   [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m5173[22m/[39m
 [2m[32m  ➜[39m[22m[2m  press [22m[1mh + enter[22m[2m to show help[22m
+[2m4:38:07 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m
+[2m4:38:10 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Configuracion.tsx[22m
+[2m4:38:12 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Configuracion.tsx[22m
+[2m4:38:15 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Configuracion.tsx[22m
+[2m4:38:19 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Alertas.tsx[22m
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/auth.tsx, /src/App.tsx, /src/components/PlataformaShell.tsx, /src/pages/CambiarClave.tsx, /src/lote.tsx, /src/pages/RestablecerClave.tsx, /src/pages/Configuracion.tsx, /src/pages/plataforma/CuentasPlataforma.tsx, /src/pages/Camara.tsx, /src/pages/Alimentacion.tsx, /src/pages/Login.tsx, /src/pages/OlvideClave.tsx, /src/pages/Contacto.tsx, /src/pages/Alertas.tsx, /src/pages/Confirmar.tsx, /src/components/Shell.tsx, /src/pages/Bajas.tsx, /src/pages/BandejaVeterinario.tsx, /src/pages/Comparativo.tsx, /src/pages/Propietario.tsx, /src/pages/plataforma/ClienteDetalle.tsx, /src/pages/plataforma/Clientes.tsx, /src/pages/Instalaciones.tsx, /src/pages/Protocolos.tsx, /src/pages/Sanidad.tsx, /src/pages/Medicamentos.tsx, /src/pages/Bioseguridad.tsx, /src/pages/Visitas.tsx, /src/pages/Registro.tsx, /src/pages/Laboratorio.tsx, /src/pages/Lotes.tsx, /src/pages/Panel.tsx, /src/components/Layout.tsx, /src/components/MiCuenta.tsx, /src/components/SensorGalpon.tsx, /src/components/UsoAntibioticos.tsx, /src/components/Oximetria.tsx, /src/components/TelegramCliente.tsx, /src/components/Cuentas.tsx, /src/components/InventarioAlimento.tsx, /src/components/Evidencias.tsx, /src/components/AlertasCorreo.tsx[22m
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/auth.tsx[22m Could not Fast Refresh ("useAuth" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/auth.tsx[22m
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/lote.tsx[22m Could not Fast Refresh ("useLote" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/pages/Configuracion.tsx, /src/pages/Camara.tsx, /src/pages/Alimentacion.tsx, /src/components/Shell.tsx, /src/pages/Bajas.tsx, /src/pages/BandejaVeterinario.tsx, /src/pages/Instalaciones.tsx, /src/pages/Sanidad.tsx, /src/pages/Visitas.tsx, /src/pages/Registro.tsx, /src/pages/Laboratorio.tsx, /src/pages/Lotes.tsx, /src/pages/Panel.tsx[22m
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/pages/Bioseguridad.tsx[22m Could not Fast Refresh ("ESTADO_GALPON" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx[22m
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/components/MiCuenta.tsx[22m Could not Fast Refresh ("cuandoAcceso" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Configuracion.tsx, /src/pages/plataforma/ClienteDetalle.tsx[22m
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/components/Evidencias.tsx[22m Could not Fast Refresh ("subirEvidencia" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m4:38:20 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Bajas.tsx, /src/pages/Registro.tsx, /src/pages/Lotes.tsx[22m
+[2m4:38:26 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Alertas.tsx[22m
+[2m4:45:46 p.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m
+[2m8:50:23 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/auth.tsx, /src/App.tsx, /src/components/PlataformaShell.tsx, /src/pages/CambiarClave.tsx, /src/lote.tsx, /src/pages/RestablecerClave.tsx, /src/pages/Configuracion.tsx, /src/pages/plataforma/CuentasPlataforma.tsx, /src/pages/Camara.tsx, /src/pages/Alimentacion.tsx, /src/pages/Login.tsx, /src/pages/OlvideClave.tsx, /src/pages/Contacto.tsx, /src/pages/Alertas.tsx, /src/pages/Confirmar.tsx, /src/components/Shell.tsx, /src/pages/Bajas.tsx, /src/pages/BandejaVeterinario.tsx, /src/pages/Comparativo.tsx, /src/pages/Propietario.tsx, /src/pages/plataforma/ClienteDetalle.tsx, /src/pages/plataforma/Clientes.tsx, /src/pages/Instalaciones.tsx, /src/pages/Protocolos.tsx, /src/pages/Sanidad.tsx, /src/pages/Medicamentos.tsx, /src/pages/Bioseguridad.tsx, /src/pages/Visitas.tsx, /src/pages/Registro.tsx, /src/pages/Laboratorio.tsx, /src/pages/Lotes.tsx, /src/pages/Panel.tsx, /src/components/Layout.tsx, /src/components/MiCuenta.tsx, /src/components/SensorGalpon.tsx, /src/components/UsoAntibioticos.tsx, /src/components/Oximetria.tsx, /src/components/TelegramCliente.tsx, /src/components/Cuentas.tsx, /src/components/InventarioAlimento.tsx, /src/components/Evidencias.tsx, /src/components/AlertasCorreo.tsx[22m
+[2m8:50:27 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/auth.tsx[22m
+[2m8:50:28 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/auth.tsx[22m
+[2m8:50:30 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/lote.tsx[22m
+[2m8:50:31 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/lote.tsx[22m
+[2m8:50:35 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:50:38 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:50:40 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:50:46 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:50:48 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:50:52 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:50:53 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:50:55 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:51:53 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/Layout.tsx[22m
+[2m8:51:55 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/Layout.tsx[22m
+[2m8:51:56 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/Layout.tsx[22m
+[2m8:51:58 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m
+[2m8:52:05 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/Layout.tsx[22m
+[2m8:52:07 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/Layout.tsx[22m
+[2m8:52:11 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/Shell.tsx[22m
+[2m8:52:27 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/main.tsx[22m
+[2m8:54:58 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:55:00 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:55:02 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Registro.tsx[22m
+[2m8:56:48 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m
+[2m8:57:31 a.m.[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m

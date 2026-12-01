@@ -41,6 +41,19 @@ MEDICAMENTOS = [
      "dosis": ["1 ml/L de agua", "0,5 g/L de agua"], "vias": ["Agua de bebida"], "dias": 3, "carencia": 0},
 ]
 
+# Antibióticos del catálogo con su grupo y su categoría AMEG (Agencia Europea de Medicamentos, 2019):
+# A evitar · B restringir · C precaución · D prudencia. Amprolio y toltrazuril son anticoccidiales: no cuentan.
+ANTIBIOTICOS = {
+    "Enrofloxacina 10 %": {"grupo": "Fluoroquinolonas", "ameg": "B"},
+    "Amoxicilina": {"grupo": "Aminopenicilinas", "ameg": "D"},
+    "Doxiciclina": {"grupo": "Tetraciclinas", "ameg": "D"},
+    "Oxitetraciclina": {"grupo": "Tetraciclinas", "ameg": "D"},
+    "Tilosina": {"grupo": "Macrólidos", "ameg": "C"},
+    "Florfenicol": {"grupo": "Anfenicoles", "ameg": "C"},
+    "Trimetoprima + sulfametoxazol": {"grupo": "Sulfonamidas con trimetoprima", "ameg": "D"},
+}
+AMEG = {"A": "Evitar", "B": "Restringir", "C": "Precaución", "D": "Prudencia"}
+
 _VACUNAS = {v["nombre"]: v for v in VACUNAS}
 _MEDICAMENTOS = {m["nombre"]: m for m in MEDICAMENTOS}
 
