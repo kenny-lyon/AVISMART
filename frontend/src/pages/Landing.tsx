@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import "./landing.css";
@@ -32,10 +32,79 @@ const PASOS = [
   ["03", "Actúa a tiempo", "Las alertas y validaciones ayudan a priorizar decisiones productivas y sanitarias."],
 ];
 
+const PANTALLAS = 3; // video, gallinas en pastoreo y gallinas en el galpón
+// 1 s de deslizamiento + 6 s con la pantalla completa y quieta. Si se cambia, ajustar pf-ken en landing.css.
+const SEGUNDOS_PANTALLA = 7;
+
+/**
+ * Texto cuyas letras se elevan una a una al pasar el cursor (vuelven solas al salir).
+ * Cada palabra va junta para que el salto de línea no la corte; los lectores de pantalla leen el texto completo.
+ */
+function LetrasInteractivas({ texto }: { texto: string }) {
+  const palabras = texto.split(" ");
+  return (
+    <span aria-label={texto} role="text">
+      {palabras.map((palabra, p) => (
+        <span key={p} aria-hidden="true">
+          <span className="pf-palabra">
+            {[...palabra].map((letra, l) => <span key={l} className="pf-letra">{letra}</span>)}
+          </span>
+          {p < palabras.length - 1 && " "}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Retraso de la aparición al bajar (para que las tarjetas entren una tras otra). */
+const retraso = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
+
+/**
+ * Al bajar, cada bloque con la clase pf-reveal sube y aparece cuando entra en pantalla.
+ * Si la persona vuelve a subir y el bloque queda por debajo de la pantalla, se reinicia y la animación se repite.
+ */
+function useAparecerAlBajar() {
+  useEffect(() => {
+    const bloques = document.querySelectorAll<HTMLElement>(".pf-reveal");
+    if (!("IntersectionObserver" in window)) {
+      bloques.forEach((b) => b.classList.add("visible"));
+      return;
+    }
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        for (const e of entradas) {
+          if (e.isIntersecting) {
+            e.target.classList.add("visible");
+          } else if (e.boundingClientRect.top > 0) {
+            // Salió por abajo (la persona volvió a subir): se esconde para animarse otra vez al bajar.
+            e.target.classList.remove("visible");
+          }
+        }
+      },
+      { threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
+    );
+    bloques.forEach((b) => observador.observe(b));
+    return () => observador.disconnect();
+  }, []);
+}
+
 export default function Landing() {
   const { usuario } = useAuth();
   const [menu, setMenu] = useState(false);
   const entrar = usuario ? "/panel" : "/login";
+  // Portada: alterna el video y la imagen en movimiento cada SEGUNDOS_PANTALLA.
+  const [paso, setPaso] = useState(0);
+  const pantalla = paso % PANTALLAS;
+  const saliendo = paso > 0 ? (paso - 1) % PANTALLAS : -1;
+  // La que entra viene desde la derecha y la anterior sale por la izquierda (al cargar, la primera no se desliza).
+  const claseSlide = (i: number) =>
+    `pf-hero-slide${i === pantalla ? (paso === 0 ? " activa inicio" : " activa") : i === saliendo ? " saliendo" : ""}`;
+  useAparecerAlBajar();
+
+  useEffect(() => {
+    const id = window.setInterval(() => setPaso((p) => p + 1), SEGUNDOS_PANTALLA * 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   return (
     <div className="pf-page">
@@ -63,22 +132,40 @@ export default function Landing() {
 
       <main>
         <section className="pf-hero">
-          <video
-            className="pf-hero-image"
-            src="/images/Crear_video_de_pollo_picoteando_20261014142323.mp4"
-            poster="/images/avismart-hero-broiler.webp"
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="auto"
-            aria-label="Pollo de engorde picoteando en un galpón avícola moderno"
-          />
+          <div className="pf-hero-slides">
+            <div className={claseSlide(0)}>
+              <video
+                className="pf-hero-image"
+                src="/images/Crear_video_de_pollo_picoteando_20261014142323.mp4"
+                poster="/images/avismart-hero-broiler.webp"
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                aria-label="Pollo de engorde picoteando en un galpón avícola moderno"
+              />
+            </div>
+            <div className={claseSlide(1)}>
+              <img
+                className="pf-hero-image pf-hero-ken"
+                src="/images/gallinas-pastoreo.png"
+                alt="Aves de corral en pastoreo junto a su galpón móvil"
+              />
+            </div>
+            <div className={claseSlide(2)}>
+              <img
+                className="pf-hero-image pf-hero-ken inversa"
+                src="/images/gallinas-galpon-luz.png"
+                alt="Aves dentro de un galpón con cama de paja iluminado por la luz de la ventana"
+              />
+            </div>
+          </div>
           <div className="pf-hero-shade" />
           <div className="pf-container pf-hero-grid">
             <div className="pf-hero-copy">
               <p className="pf-eyebrow light"><span/>Software para pollos de engorde</p>
-              <h1>Tus galpones, bajo control.</h1>
+              <h1><LetrasInteractivas texto="Tus galpones, bajo control." /></h1>
               <p className="pf-hero-lead">AviSmart reúne producción, sanidad y ambiente para que cada decisión se tome con información del día.</p>
               <div className="pf-actions">
                 {/* DEMO oculto por ahora: <Link className="pf-button yellow large" to="/contacto">Solicitar una demostración</Link> */}
@@ -93,16 +180,16 @@ export default function Landing() {
 
         <section className="pf-strip" aria-label="Resumen del sistema">
           <div className="pf-container">
-            <div><strong>Un solo registro</strong><span>para todo el galpón</span></div>
-            <div><strong>Indicadores diarios</strong><span>sin cálculos manuales</span></div>
-            <div><strong>Sanidad trazable</strong><span>con validación veterinaria</span></div>
-            <div><strong>Decisiones oportunas</strong><span>con alertas claras</span></div>
+            <div className="pf-reveal" style={retraso(0)}><strong>Un solo registro</strong><span>para todo el galpón</span></div>
+            <div className="pf-reveal" style={retraso(100)}><strong>Indicadores diarios</strong><span>sin cálculos manuales</span></div>
+            <div className="pf-reveal" style={retraso(200)}><strong>Sanidad trazable</strong><span>con validación veterinaria</span></div>
+            <div className="pf-reveal" style={retraso(300)}><strong>Decisiones oportunas</strong><span>con alertas claras</span></div>
           </div>
         </section>
 
         <section className="pf-section pf-intro" id="solucion">
           <div className="pf-container pf-intro-grid">
-            <div className="pf-dashboard-scene">
+            <div className="pf-dashboard-scene pf-reveal">
               <div className="pf-window">
                 <div className="pf-window-bar"><i/><i/><i/><span>Panel del galpón</span></div>
                 <div className="pf-window-body">
@@ -116,7 +203,7 @@ export default function Landing() {
               </div>
               <div className="pf-floating-note"><Icon name="alert"/><span><small>Nueva alerta</small><strong>Temperatura fuera de rango</strong></span></div>
             </div>
-            <div className="pf-intro-copy">
+            <div className="pf-intro-copy pf-reveal" style={retraso(150)}>
               <p className="pf-eyebrow"><span/>Información que sí ayuda</p>
               <h2>Del cuaderno a una visión completa de la campaña.</h2>
               <p>Los datos del engorde suelen quedar separados entre hojas, mensajes y personas. AviSmart los organiza alrededor de tus galpones para que producción y sanidad trabajen con la misma información.</p>
@@ -129,33 +216,33 @@ export default function Landing() {
 
         <section className="pf-section pf-features" id="funciones">
           <div className="pf-container">
-            <div className="pf-section-heading"><div><p className="pf-eyebrow"><span/>Lo esencial del engorde</p><h2>Una plataforma construida alrededor de tus galpones.</h2></div><p>Funciones concretas para registrar, interpretar y actuar, sin añadir complejidad innecesaria al trabajo diario.</p></div>
+            <div className="pf-section-heading pf-reveal"><div><p className="pf-eyebrow"><span/>Lo esencial del engorde</p><h2>Una plataforma construida alrededor de tus galpones.</h2></div><p>Funciones concretas para registrar, interpretar y actuar, sin añadir complejidad innecesaria al trabajo diario.</p></div>
             <div className="pf-feature-grid">
-              {FUNCIONES.map((item, index) => <article key={item.titulo}><span className="pf-feature-number">0{index + 1}</span><div className="pf-feature-icon"><Icon name={item.icono}/></div><h3>{item.titulo}</h3><p>{item.texto}</p></article>)}
+              {FUNCIONES.map((item, index) => <article key={item.titulo} className="pf-reveal" style={retraso((index % 3) * 120)}><span className="pf-feature-number">0{index + 1}</span><div className="pf-feature-icon"><Icon name={item.icono}/></div><h3>{item.titulo}</h3><p>{item.texto}</p></article>)}
             </div>
           </div>
         </section>
 
         <section className="pf-process" id="como">
           <div className="pf-container">
-            <div className="pf-process-heading"><p className="pf-eyebrow light"><span/>De principio a fin</p><h2>La campaña avanza. La información también.</h2><p>Desde el ingreso de las aves hasta el cierre, cada etapa queda conectada con la siguiente.</p></div>
-            <div className="pf-step-grid">{PASOS.map(([numero, titulo, texto]) => <article key={numero}><span>{numero}</span><div/><h3>{titulo}</h3><p>{texto}</p></article>)}</div>
+            <div className="pf-process-heading pf-reveal"><p className="pf-eyebrow light"><span/>De principio a fin</p><h2>La campaña avanza. La información también.</h2><p>Desde el ingreso de las aves hasta el cierre, cada etapa queda conectada con la siguiente.</p></div>
+            <div className="pf-step-grid">{PASOS.map(([numero, titulo, texto], index) => <article key={numero} className="pf-reveal" style={retraso(index * 150)}><span>{numero}</span><div/><h3>{titulo}</h3><p>{texto}</p></article>)}</div>
           </div>
         </section>
 
         <section className="pf-section pf-roles">
           <div className="pf-container pf-roles-grid">
-            <div><p className="pf-eyebrow"><span/>Un equipo, una campaña</p><h2>Cada persona ve lo que necesita para trabajar.</h2><p>AviSmart protege las funciones por rol y mantiene a todos dentro del mismo flujo de información.</p></div>
-            <div className="pf-role-list"><article><b>01</b><span><strong>Productor</strong><small>Supervisa los galpones y toma decisiones.</small></span></article><article><b>02</b><span><strong>Operario</strong><small>Registra el trabajo diario del galpón.</small></span></article><article><b>03</b><span><strong>Médico veterinario</strong><small>Valida sanidad, tratamientos y alertas.</small></span></article></div>
+            <div className="pf-reveal"><p className="pf-eyebrow"><span/>Un equipo, una campaña</p><h2>Cada persona ve lo que necesita para trabajar.</h2><p>AviSmart protege las funciones por rol y mantiene a todos dentro del mismo flujo de información.</p></div>
+            <div className="pf-role-list"><article className="pf-reveal" style={retraso(100)}><b>01</b><span><strong>Productor</strong><small>Supervisa los galpones y toma decisiones.</small></span></article><article className="pf-reveal" style={retraso(220)}><b>02</b><span><strong>Operario</strong><small>Registra el trabajo diario del galpón.</small></span></article><article className="pf-reveal" style={retraso(340)}><b>03</b><span><strong>Médico veterinario</strong><small>Valida sanidad, tratamientos y alertas.</small></span></article></div>
           </div>
         </section>
 
         <section className="pf-cta">
-          <div className="pf-container pf-cta-inner"><div><p className="pf-eyebrow light"><span/>Conversemos</p><h2>Tus galpones pueden trabajar mejor informados.</h2>{/* DEMO oculto por ahora: <p>Cuéntanos cómo trabaja tu granja avícola y te mostraremos AviSmart con un recorrido adaptado a tu operación.</p> */}<p>Ingresa con la cuenta que te entregó tu organización para revisar tus galpones.</p></div><div className="pf-cta-actions">{/* DEMO oculto por ahora: <Link className="pf-button yellow large" to="/contacto">Solicitar demostración</Link><Link className="pf-button glass large" to={entrar}>{usuario ? "Ir al panel" : "Ya tengo una cuenta"}</Link> */}<Link className="pf-button yellow large" to={entrar}>{usuario ? "Ir al panel" : "Iniciar sesión"}</Link></div></div>
+          <div className="pf-container pf-cta-inner"><div className="pf-reveal"><p className="pf-eyebrow light"><span/>Conversemos</p><h2>Tus galpones pueden trabajar mejor informados.</h2>{/* DEMO oculto por ahora: <p>Cuéntanos cómo trabaja tu granja avícola y te mostraremos AviSmart con un recorrido adaptado a tu operación.</p> */}<p>Ingresa con la cuenta que te entregó tu organización para revisar tus galpones.</p></div><div className="pf-cta-actions pf-reveal" style={retraso(150)}>{/* DEMO oculto por ahora: <Link className="pf-button yellow large" to="/contacto">Solicitar demostración</Link><Link className="pf-button glass large" to={entrar}>{usuario ? "Ir al panel" : "Ya tengo una cuenta"}</Link> */}<Link className="pf-button yellow large" to={entrar}>{usuario ? "Ir al panel" : "Iniciar sesión"}</Link></div></div>
         </section>
       </main>
 
-      <footer className="pf-footer"><div className="pf-container pf-footer-grid"><div><Link className="pf-brand footer" to="/"><img className="pf-brand-mark" src="/images/avismart-logo.png" alt="" /><span><strong>AviSmart</strong><small>Gestión avícola</small></span></Link><p>Software para el seguimiento de pollos de engorde, desde el ingreso de los pollitos hasta la venta, galpón por galpón.</p></div><div><strong>Plataforma</strong><a href="#funciones">Funcionalidades</a><Link to="/servicios">Servicios</Link><Link to="/login">Iniciar sesión</Link></div><div><strong>Contacto</strong>{/* DEMO oculto por ahora: <Link to="/contacto">Solicitar demo</Link> */}<Link to="/contacto">Soporte</Link></div></div><div className="pf-container pf-footer-bottom"><span>© 2026 AviSmart</span><span>Gestión responsable para producción avícola.</span></div></footer>
+      <footer className="pf-footer"><div className="pf-container pf-footer-grid pf-reveal"><div><Link className="pf-brand footer" to="/"><img className="pf-brand-mark" src="/images/avismart-logo.png" alt="" /><span><strong>AviSmart</strong><small>Gestión avícola</small></span></Link><p>Software para el seguimiento de pollos de engorde, desde el ingreso de los pollitos hasta la venta, galpón por galpón.</p></div><div><strong>Plataforma</strong><a href="#funciones">Funcionalidades</a><Link to="/servicios">Servicios</Link><Link to="/login">Iniciar sesión</Link></div><div><strong>Contacto</strong>{/* DEMO oculto por ahora: <Link to="/contacto">Solicitar demo</Link> */}<Link to="/contacto">Soporte</Link></div></div><div className="pf-container pf-footer-bottom"><span>© 2026 AviSmart</span><span>Gestión responsable para producción avícola.</span></div></footer>
     </div>
   );
 }

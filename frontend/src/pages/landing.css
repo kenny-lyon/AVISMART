@@ -30,6 +30,25 @@
 .pf-hero { position:relative; min-height:780px; display:grid; align-items:center; overflow:hidden; background:var(--forest); color:#fff; }
 .pf-hero-image,.pf-hero-shade { position:absolute; inset:0; width:100%; height:100%; }
 .pf-hero-image { object-fit:cover; object-position:center; }
+/* Portada que alterna pantallas deslizándose hacia el costado: la nueva entra por la derecha y la anterior sale por la izquierda.
+   Cada pantalla es un marco a pantalla completa que recorta su contenido: el acercamiento de la imagen ocurre
+   dentro del marco y nunca asoma sobre la otra pantalla. */
+.pf-hero-slides { position:absolute; inset:0; overflow:hidden; background:var(--forest); }
+.pf-hero-slide { position:absolute; inset:0; overflow:hidden; translate:100% 0; }
+.pf-hero-slide.activa { translate:0 0; animation:pf-entrar 1s cubic-bezier(.65,0,.35,1) both; }
+.pf-hero-slide.saliendo { translate:-100% 0; animation:pf-salir 1s cubic-bezier(.65,0,.35,1) both; }
+.pf-hero-slide.inicio { animation:none; }
+@keyframes pf-entrar { from { translate:100% 0; } to { translate:0 0; } }
+@keyframes pf-salir { from { translate:0 0; } to { translate:-100% 0; } }
+/* Acercamiento lento mientras se ve (dura lo mismo que la pantalla); al salir conserva la posición final, sin saltos. */
+.pf-hero-ken { transform:scale(1.14) translate(-2%,-1.5%); }
+.pf-hero-slide.activa .pf-hero-ken { animation:pf-ken 7s ease-out both; }
+@keyframes pf-ken { from { transform:scale(1.02) translate(0,0); } to { transform:scale(1.14) translate(-2%,-1.5%); } }
+/* Variante: el acercamiento se desplaza hacia el otro lado, para que dos imágenes seguidas no se muevan igual. */
+.pf-hero-ken.inversa { transform:scale(1.14) translate(2%,-1%); }
+.pf-hero-slide.activa .pf-hero-ken.inversa { animation-name:pf-ken-inversa; }
+@keyframes pf-ken-inversa { from { transform:scale(1.02) translate(0,0); } to { transform:scale(1.14) translate(2%,-1%); } }
+@media (prefers-reduced-motion:reduce) { .pf-hero-slide.activa,.pf-hero-slide.saliendo,.pf-hero-slide.activa .pf-hero-ken,.pf-hero-slide.activa .pf-hero-ken.inversa { animation:none; } }
 .pf-hero-shade { background:linear-gradient(90deg,rgba(5,24,17,.96) 0%,rgba(8,35,25,.84) 43%,rgba(8,31,23,.38) 70%,rgba(8,25,19,.28) 100%),linear-gradient(0deg,rgba(7,28,21,.5),transparent 45%); }
 .pf-hero-grid { position:relative; z-index:2; display:grid; grid-template-columns:1.1fr .9fr; gap:70px; align-items:center; padding-top:94px; }
 .pf-hero-copy { max-width:680px; animation:pf-up .7s ease both; }
@@ -37,6 +56,15 @@
 .pf-eyebrow span { width:30px; height:2px; background:var(--yellow); }
 .pf-eyebrow.light { color:#e4ebde; }
 .pf-hero h1 { max-width:760px; margin-bottom:22px; font-size:clamp(58px,7.5vw,104px); line-height:.94; font-weight:700; }
+/* Letras de la portada que se elevan al pasar el cursor y vuelven al salir (solo con mouse, no en pantallas táctiles). */
+.pf-palabra { display:inline-block; white-space:nowrap; }
+.pf-letra { display:inline-block; transition:translate .3s cubic-bezier(.3,1.6,.5,1); }
+.pf-hero-copy > .pf-eyebrow,.pf-hero-lead,.pf-trust span { transition:translate .3s ease; }
+@media (hover:hover) {
+  .pf-letra:hover { translate:0 -.12em; }
+  .pf-hero-copy > .pf-eyebrow:hover,.pf-hero-lead:hover,.pf-trust span:hover { translate:0 -4px; }
+}
+@media (prefers-reduced-motion:reduce) { .pf-letra,.pf-hero-copy > .pf-eyebrow,.pf-hero-lead,.pf-trust span { transition:none; } }
 .pf-hero-lead { max-width:610px; margin-bottom:30px; color:rgba(255,255,255,.78); font-size:20px; line-height:1.55; }
 .pf-actions { display:flex; flex-wrap:wrap; gap:12px; }
 .pf-trust { display:flex; flex-wrap:wrap; gap:18px; margin-top:25px; color:rgba(255,255,255,.65); font-size:12px; }
@@ -136,6 +164,11 @@
 .pf-footer-grid > div:not(:first-child) strong { margin-bottom:8px; color:var(--yellow); font:700 13px "Manrope",sans-serif; text-transform:uppercase; letter-spacing:.09em; }
 .pf-footer-grid > div:not(:first-child) a { color:rgba(255,255,255,.62); font-size:14px; }
 .pf-footer-bottom { display:flex; justify-content:space-between; gap:30px; margin-top:55px; padding-top:20px; border-top:1px solid rgba(255,255,255,.12); color:rgba(255,255,255,.4); font-size:12px; }
+/* Aparición al bajar: el bloque sube 40 px y se hace visible; al volver a subir se reinicia (Landing.tsx, useAparecerAlBajar).
+   Usa «translate» y no «transform» para no pisar el giro del panel ni el efecto hover de las tarjetas. */
+.pf-page .pf-reveal { opacity:0; translate:0 40px; transition:opacity .8s ease var(--d,0ms),translate .8s cubic-bezier(.2,.7,.2,1) var(--d,0ms),background .25s,transform .25s; }
+.pf-page .pf-reveal.visible { opacity:1; translate:none; }
+@media (prefers-reduced-motion:reduce) { .pf-page .pf-reveal { opacity:1; translate:none; transition:none; } }
 @keyframes pf-up { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:none; } }
 
 @media (max-width:1020px) {
