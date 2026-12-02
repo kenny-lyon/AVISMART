@@ -110,6 +110,7 @@ def detalle(registro: RegistroDiario) -> dict | None:
 
 def ganancia(lote: Lote, registros: list[RegistroDiario]) -> dict | None:
     """Ganancia diaria real de los últimos días frente a la que marca la curva de la línea."""
+    registros = [r for r in registros if r.peso_muestra_g]  # solo los días que se pesó
     if len(registros) < 2:
         return None
     ultimo = registros[-1]
@@ -146,7 +147,8 @@ def evaluar(db, lote: Lote, registro: RegistroDiario, registros: list[RegistroDi
     nuevas = []
     hoy = registro.fecha
     dia = (hoy - lote.fecha_ingreso).days
-    g = ganancia(lote, registros)
+    # Un día sin pesaje no reevalúa la ganancia (repetiría la del último día pesado).
+    g = ganancia(lote, registros) if registro.peso_muestra_g else None
     # Antes del día 7 los pesos de pollito varían mucho y la alerta daría falsos avisos.
     if g and dia >= 7 and g["pct"] < GANANCIA_MINIMA_PCT and not _existe_alerta(db, lote.id, "CRECIMIENTO", hoy, "Ganancia"):
         nuevas.append(_crear(
@@ -165,4 +167,6 @@ def evaluar(db, lote: Lote, registro: RegistroDiario, registros: list[RegistroDi
                if cerca else "Revisa el espacio en comederos y bebederos, y separa las aves rezagadas."),
             False,
         ))
+    for alerta in nuevas:
+        alerta.fecha_ref = hoy
     return nuevas

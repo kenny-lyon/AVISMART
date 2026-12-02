@@ -117,7 +117,8 @@ def _consultas(db: Session, organizacion: Organizacion) -> dict:
         "intentos_login": db.query(IntentoLogin).filter(IntentoLogin.email.in_(correos or [""])),
         "intentos_recuperacion": db.query(IntentoRecuperacion).filter(IntentoRecuperacion.email.in_(correos or [""])),
         "usuarios": usuarios,
-        "configuracion": db.query(Configuracion).filter(Configuracion.clave == clave_umbral(organizacion.id)),
+        # Umbral en % y, si quedó de antes, el umbral en aves fijas (clave anterior).
+        "configuracion": db.query(Configuracion).filter(Configuracion.clave.in_((clave_umbral(organizacion.id), f"mortalidad_diaria:{organizacion.id}"))),
     }
 
 

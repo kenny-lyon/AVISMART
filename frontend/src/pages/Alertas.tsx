@@ -32,7 +32,7 @@ export default function Alertas() {
   function puede(alerta: Alerta) {
     if (alerta.estado === "ATENDIDA") return false;
     if (alerta.requiere_veterinario) return usuario?.rol === "VETERINARIO";
-    return usuario?.rol === "PRODUCTOR" || usuario?.rol === "ADMIN";
+    return usuario?.rol === "PRODUCTOR";
   }
 
   async function atender() {
@@ -97,7 +97,7 @@ export default function Alertas() {
                       <strong>{a.mensaje}</strong>
                       <small>{a.lote}</small>
                     </td>
-                    <td>{fecha(a.creada_en)}</td>
+                    <td>{fecha(a.fecha_ref ?? a.creada_en)}</td>
                     <td>{a.requiere_veterinario ? "Veterinario" : "Productor"}</td>
                     <td><Estado valor={a.estado} /></td>
                     <td className="acciones">
@@ -133,6 +133,7 @@ export default function Alertas() {
             <p className="cita">{detalle.mensaje}</p>
             <dl className="ficha" style={{ marginTop: 18 }}>
               <dt>Estado</dt><dd><Estado valor={detalle.estado} /></dd>
+              {detalle.fecha_ref && detalle.fecha_ref !== detalle.creada_en.slice(0, 10) && (<><dt>Del día</dt><dd>{fecha(detalle.fecha_ref)}</dd></>)}
               <dt>Creada</dt><dd>{fecha(detalle.creada_en)} {detalle.creada_en.slice(11, 16)}</dd>
               <dt>La atiende</dt><dd>{detalle.requiere_veterinario ? "Médico veterinario" : "Productor"}</dd>
               <dt>Telegram</dt><dd>{detalle.notificacion_estado.toLowerCase().replace("_", " ")}</dd>

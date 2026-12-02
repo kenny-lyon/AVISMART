@@ -90,7 +90,7 @@ export default function Lotes() {
   const costoEstimado = recibidos * Number(recepcion.precio || 0);
   const setR = (k: keyof typeof RECEPCION_VACIA) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setRecepcion({ ...recepcion, [k]: valorCampo(e) });
-  const puedeGestionar = usuario?.rol === "PRODUCTOR" || usuario?.rol === "ADMIN";
+  const puedeGestionar = usuario?.rol === "PRODUCTOR";
   const visibles = filtro === "TODOS" ? lotes : lotes.filter((l) => l.estado === filtro);
 
   const curvaLinea = catalogo?.lineas.find((l) => l.nombre === linea)?.curva;
@@ -130,7 +130,7 @@ export default function Lotes() {
     }
     setGuardando(true);
     try {
-      const lote = await api<Lote>("/lotes", {
+      const lote = await api<Lote & { vacunas_del_plan?: number }>("/lotes", {
         method: "POST",
         body: JSON.stringify({
           galpon_id: galponId,
@@ -154,7 +154,7 @@ export default function Lotes() {
       elegir(lote.id);
       setAbriendo(false);
       setFiltro("ACTIVO");
-      avisar(`Lote ${lote.linea} abierto en ${lote.galpon}.`);
+      avisar(`Lote ${lote.linea} abierto en ${lote.galpon}.${lote.vacunas_del_plan ? ` Se programaron ${lote.vacunas_del_plan} vacunas del plan del veterinario.` : ""}`);
     } catch (err) {
       setError(mensajeError(err, "No se pudo abrir el lote"));
     } finally {

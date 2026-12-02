@@ -14,7 +14,6 @@ Guía paso a paso para probar el sistema completo, en orden, con datos de prueba
 | Productor | `productor@avismart.local` |
 | Operario | `operario@avismart.local` |
 | Médico veterinario | `veterinario@avismart.local` |
-| Administrador heredado (solo Demostración) | `admin@avismart.local` |
 
 ---
 
@@ -129,7 +128,7 @@ Cuenta: `veterinario@avismart.local`
    - Opcional: adjuntar fotos de la necropsia en **Tus evidencias**.
    - **Debe verse:** la alerta de mortalidad de ese día se cierra sola con el dictamen, y en el **Panel** la columna *Revisión del veterinario* muestra el resultado.
 7. **Alertas:** las de *Salud* del día 24 aparecen atendidas por él. Las de *Ambiente* y *Crecimiento* las ve como "Ver", porque las atiende el productor.
-8. **Parámetros de alerta:** el umbral de mortalidad diaria está en **20**. Solo el veterinario puede cambiarlo.
+8. **Parámetros de alerta:** el umbral de mortalidad diaria está en **0,4 %** de las aves vivas (en el lote de la demostración, unas 20 aves). Es un porcentaje para que sirva igual en lotes grandes y chicos; la ayuda muestra cuántas aves son en un lote de 5 000 y de 1 000. Solo el veterinario puede cambiarlo (de 0,05 % a 5 %).
 
 ---
 
@@ -193,12 +192,13 @@ Cuenta: `productor@avismart.local`. Con el lote en el día 40 y la saca prevista
 
 ---
 
-## 6. Administrador heredado (solo Demostración)
+## 6. Administradores: productor y plataforma
 
-Cuenta: `admin@avismart.local`. Existe solo para comparar; los clientes nuevos ya no tienen este rol.
+El rol heredado **ADMIN** se retiró (01/12/2026). Hay dos administradores, cada uno en su ámbito:
 
-- Ve todo lo de su organización: Personal, Parámetros, Lotes y Granjas. Puede crear **Operario** o **Veterinario**, pero no productores.
-- **Debe verse:** no tiene Solicitudes ni Clientes, que son exclusivos de la plataforma.
+- **Productor:** administra su cliente (granjas, lotes, personal y reportes).
+- **Plataforma:** administra AviSmart (solicitudes, clientes y cuentas de plataforma).
+- **Debe verse:** la cuenta antigua `admin@avismart.local` ya no entra (queda desactivada, con su historial). Si se intenta entrar, el sistema la rechaza como una cuenta inactiva.
 
 ---
 
@@ -410,7 +410,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 ## 17. Bandeja del veterinario
 
 1. Entra como **veterinario**: ahora la primera pantalla es **Mi bandeja**. Muestra cada lote activo con sus pendientes, y primero los que tienen bajas sobre el umbral:
-   - Días con bajas sin dictamen.
+   - Días con bajas **sobre el umbral** sin dictamen. Los días normales no cuentan: en **Revisión de bajas** el aviso *"N día(s) con bajas bajo el umbral"* trae el botón **Dar por normales**, que los deja revisados de una vez con la causa *"Mortalidad esperable para la edad"*.
    - Alertas de salud abiertas.
    - Tratamientos por validar.
    - Fechas de vacuna por aprobar.
@@ -469,7 +469,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
    - El productor ve los protocolos, pero no los edita.
 3. **Vacunas y tratamientos → Indicar tratamiento → Usar un protocolo:** se llenan medicamento, dosis, vía, días, carencia y diagnóstico. Solo falta ajustar la fecha y las aves.
 4. **Plan de vacunación:** se edita el día y la nota, se agregan o quitan vacunas, y se pulsa **Guardar plan**. Si está vacío, **Partir del calendario base** lo llena con el catálogo.
-5. **Vacunas y tratamientos → Aplicar plan de vacunas** (veterinario): programa en el lote las vacunas del plan que falten.
+5. **Al abrir un lote** el plan se programa solo: el aviso dice *"Se programaron N vacunas del plan del veterinario"* y las vacunas aparecen *Por aplicar*. **Vacunas y tratamientos → Aplicar plan de vacunas** (veterinario) sigue sirviendo para un lote abierto antes de definir el plan: programa las vacunas del plan que falten.
    - No repite las que ya están.
    - No programa fechas pasadas, y explica cuáles omitió.
    - En el lote de la demostración no crea ninguna, porque ya tiene todas. Para verlo funcionar, abre un lote nuevo en el Galpón 03.
@@ -534,7 +534,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 1. **Personal y ajustes → Notificaciones** (cualquier rol). Arriba está **Alertas por correo** y, para el productor, debajo sigue Telegram.
 2. Cada persona elige si recibe alertas en su correo y de qué tipos. Si no eligió nada, vale lo de su rol:
-   - Productor y administrador: todas.
+   - Productor: todas.
    - Veterinario: salud, vacunas y visitas.
    - Operario: ninguna.
 3. Quitar *Ambiente del galpón* y pulsar **Guardar preferencias** → *"Listo. Estas alertas llegarán a tu correo."*. Sin ningún tipo marcado no se puede guardar.
@@ -553,25 +553,44 @@ Para probarlo en la computadora: F12 → pestaña **Network (Red)** → en *No t
 3. Llenar el registro y **Guardar registro** → *"Registro del … guardado en este equipo"*. Arriba: *"1 registro espera señal"* con el botón **Enviar ahora**. Esa fecha queda bloqueada para no registrarla dos veces.
 4. Volver a **No throttling**: el registro se envía solo (*"Se envió el registro que estaba guardado en el equipo"*) y el formulario muestra *"Volvió la señal: el registro … ya se envió"*. Las alertas aparecen como siempre. Si el evento de conexión no llega, se reintenta cada minuto.
 5. Si el servidor lo rechaza (por ejemplo, otra persona ya registró ese día), queda en rojo con **Reintentar** o **Descartar**.
+   - Las alertas que genere el registro atrasado dicen de qué día son (*"Mortalidad del 30/11/2026: …"*) y en **Alertas** aparecen con esa fecha. El dictamen del veterinario cierra la alerta de ese día aunque el registro haya llegado tarde, y la alerta de hoy se crea igual.
 6. Al **cerrar sesión** con registros sin enviar, el sistema pregunta antes. Las copias del lote se borran al salir.
 7. Sin señal no se puede usar *Balanza automática* (las pesadas están en el servidor) ni subir fotos; el resto del registro funciona.
 8. En la versión publicada (`npm run build`), la aplicación misma también abre sin señal, porque queda guardada en el equipo.
 
 ---
 
+## 26. Ajustes del flujo diario
+
+1. **Peso no diario:** en **Registro del día** el peso dice *"opcional hoy"* si el lote se pesó en los últimos 7 días (se recomienda pesar 1 o 2 veces por semana). Si lleva 7 días sin pesarse, es obligatorio: *"El lote lleva N días sin pesarse…"*. El panel calcula el peso, la conversión y el EPEF con el último día pesado; en *Últimos días* los días sin pesaje muestran "—".
+2. **Vacuna ya aplicada** (productor u operario): **Programar vacuna** → marcar *"Ya se aplicó en el galpón (no estaba programada)"* → fecha en que se aplicó y nota → **Registrar aplicación**. Queda *Aplicada · por revisar* y el veterinario solo da su conformidad.
+3. **Motivo del tratamiento:** al **Registrar tratamiento**, el personal puede escribir *¿Por qué se aplicó?*. Cuando el veterinario lo valida, su observación aparece aparte (*Observación del veterinario*) y el motivo no se pierde: es el que sale en *Uso de antibióticos* y en el informe sanitario.
+4. **Fotos del registro:** las zonas de fotos del registro del día llevan el "?" de ayuda porque son opcionales; el "*" queda solo para la guía de remisión al abrir un lote, que sí es obligatoria.
+5. **Lectura de clima atrasada:** **Panel → Clima del galpón → Lectura** tiene *Hora de la lectura*. Vacía = ahora; se puede anotar una de hasta 7 días atrás (por ejemplo, la de la madrugada). La alerta de temperatura queda con el día de la lectura. Una hora futura → *"…no puede ser futura"*.
+6. **Una sola alerta de alimento:** mientras la alerta de alimento esté abierta, no se repite cada día: se actualizan sus números. Si el consumo anotado supera las entregas, el inventario muestra *"Sin entrega registrada: N kg"* en vez de "Quedan 0 kg".
+7. **Sobrante de alimento:** al abrir un lote en un galpón cuyo lote anterior cerró hace menos de 60 días con alimento sobrante, **Alimentación → Inventario** muestra *"Del lote anterior de este galpón quedaron N kg…"* con **Pasar a este lote**. Entra como entrega sin costo (ya se pagó en la campaña anterior) y solo una vez.
+8. **Nombres con abreviatura:** al crear una cuenta se acepta *"Dra. Ana Pérez"* o *"Ing. Luis Mamani"*.
+9. **Comparativo del veterinario:** el veterinario tiene **Comparativo** en su menú, con mortalidad, conversión, EPEF, peso, uniformidad y antibióticos. No ve costos ni márgenes, que son del productor.
+
+---
+
 ## Notas
 
 - **Antes de la presentación:** correr `python -m app.demo_docente` (sección 0). Si algo se desordena durante la prueba, se vuelve a correr y todo queda igual que al inicio.
-- **Respaldo manual.** Con el sistema apagado (`detener_avismart.bat`), en PowerShell:
+- **Copias de seguridad.** El sistema hace solo una copia por día (la primera vez que está encendido ese día) en `backend\respaldos\diarios\`: un `.zip` con la base y las evidencias (sin las fotos de la cámara). Guarda las últimas 14. La plataforma las ve en **Cuentas de plataforma → Copias de seguridad**, con **Crear copia ahora** para hacer una antes de una prueba (queda en `backend\respaldos\` y no se borra sola).
+
+  Para volver a una copia, con el sistema apagado (`detener_avismart.bat`), en PowerShell:
 
   ```powershell
   cd backend
-  Copy-Item avismart.db "respaldos\avismart_antes_prueba_$(Get-Date -Format yyyyMMdd_HHmm).db"
+  .\.venv\Scripts\python.exe -m app.restaurar_respaldo respaldos\diarios\avismart_AAAAMMDD_HHMMSS_diario.zip
   ```
 
-  Para volver a ese estado: apagar el sistema, copiar el respaldo encima de `avismart.db` y volver a levantarlo.
+  Antes de reemplazar nada guarda el estado actual como `…_antes_restaurar.zip`, así que se puede deshacer. Si el sistema está encendido, no restaura y lo avisa.
+
+  Ajustes opcionales en `backend\.env`: `AVISMART_RESPALDOS` (carpeta; en producción, un disco que no sea el del sistema), `AVISMART_RESPALDOS_DIAS` (cuántas diarias guardar), `AVISMART_RESPALDO_FOTOS_CAMARA=true` (incluir las fotos de la cámara) y `AVISMART_RESPALDO_AUTOMATICO=false` (desactivarlas).
 - **Otros datos que ya existen:** el cliente **Avicola Ruelas**, con productor, operario y veterinario. En Solicitudes, *Avicola Ruelas* está en **Clientes** y *produjhonel* en **Descartadas**.
-- Devolver el umbral de mortalidad a **20** al terminar, si se cambió.
+- Devolver el umbral de mortalidad a **0,4 %** al terminar, si se cambió.
 - Si un lote tiene un tratamiento, no se puede cerrar con una fecha de faena anterior al fin de la carencia. Se compara con la fecha de faena, no con la de hoy.
 - Ciclo de una vacuna: **Fecha por aprobar** → (veterinario aprueba) → **Programada / Por aplicar** → (personal registra la aplicación) → **Aplicada · por revisar** → (veterinario da conformidad) → **Conforme**. En cualquiera de las dos revisiones el veterinario puede **observar**. Las vacunas de la incubadora entran directo como **Aplicada · por revisar**, y las que programa el veterinario, como **Por aplicar**.
 - Tratamientos: el personal puede registrar lo que ya aplicó (el veterinario lo valida después) o el veterinario lo **indica** y el personal lo **inicia**. La carencia de un tratamiento indicado corre desde que se inicia.

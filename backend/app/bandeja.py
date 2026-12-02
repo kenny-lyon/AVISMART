@@ -10,26 +10,32 @@ from sqlalchemy.orm import Session, joinedload
 
 from . import bioseguridad, laboratorio, medicamentos
 from .db import get_db
-from .logic import dia_vida, umbral_mortalidad
+from .logic import dia_vida, umbral_aves, umbral_pct
 from .models import Alerta, Galpon, Granja, Lote, MedicionOxigeno, RevisionBajas, Tratamiento, Usuario, Vacunacion, VisitaTecnica
 from .security import organizacion_de, require
 from .visitas import MOTIVOS
 
 router = APIRouter()
-veterinario = require("VETERINARIO", "ADMIN")
+veterinario = require("VETERINARIO")
 
 DIAS_OXIMETRIA = 7  # una medición por semana
 
 
-def _lote(db: Session, lote: Lote, umbral: int, hoy: date) -> dict:
+def _lote(db: Session, lote: Lote, pct: float, hoy: date) -> dict:
     registros = sorted(lote.registros, key=lambda r: r.fecha)
     revisados = {r.registro_id for r in db.query(RevisionBajas.registro_id).filter(RevisionBajas.lote_id == lote.id)}
-    sin_revisar = [r for r in registros if r.mortalidad > 0 and r.id not in revisados]
+    # Solo cuentan los días sobre el umbral (en % de las aves vivas de ese día): los normales se dan por revisados en
+    # conjunto desde Revisión de bajas.
+    sobre_umbral, vivas = [], lote.poblacion_inicial
+    for r in registros:
+        if r.mortalidad > umbral_aves(pct, vivas):
+            sobre_umbral.append(r)
+        vivas -= r.mortalidad
+    sin_revisar = [r for r in sobre_umbral if r.id not in revisados]
     vacunas = db.query(Vacunacion.estado).filter(Vacunacion.lote_id == lote.id, Vacunacion.estado.in_(("PENDIENTE", "APLICADA"))).all()
     tratamientos = db.query(Tratamiento.estado).filter(Tratamiento.lote_id == lote.id, Tratamiento.estado.in_(("PENDIENTE", "INDICADO"))).all()
-    alertas = db.query(Alerta).filter(
-        Alerta.lote_id == lote.id, Alerta.estado != "ATENDIDA", (Alerta.tipo == "SALUD") | (Alerta.requiere_veterinario == 1),
-    ).count()
+    # Solo las que atiende el veterinario (las de salud que van al productor, como un laboratorio positivo, no).
+    alertas = db.query(Alerta).filter(Alerta.lote_id == lote.id, Alerta.estado != "ATENDIDA", Alerta.requiere_veterinario == 1).count()
     ultima_oxi = db.query(MedicionOxigeno.fecha).filter(MedicionOxigeno.lote_id == lote.id).order_by(MedicionOxigeno.fecha.desc()).first()
     dia = dia_vida(lote, hoy)
     dias_sin_oxi = (hoy - ultima_oxi[0]).days if ultima_oxi else None
@@ -38,7 +44,7 @@ def _lote(db: Session, lote: Lote, umbral: int, hoy: date) -> dict:
     ultimo = registros[-1] if registros else None
     pendientes = {
         "bajas": len(sin_revisar),
-        "bajas_prioritarias": sum(1 for r in sin_revisar if r.mortalidad > umbral),
+        "bajas_prioritarias": len(sin_revisar),
         "vacunas_por_aprobar": sum(1 for (e,) in vacunas if e == "PENDIENTE"),
         "vacunas_por_revisar": sum(1 for (e,) in vacunas if e == "APLICADA"),
         "tratamientos_por_validar": sum(1 for (e,) in tratamientos if e == "PENDIENTE"),
@@ -73,15 +79,15 @@ def bandeja(db: Session = Depends(get_db), usuario: Usuario = Depends(veterinari
         .filter(Granja.organizacion_id == org, Lote.estado == "ACTIVO")
         .all()
     )
-    umbral = umbral_mortalidad(db, org)
-    filas = sorted((_lote(db, l, umbral, hoy) for l in lotes), key=lambda f: (-f["pendientes"]["bajas_prioritarias"], -f["total"], f["galpon"]))
+    pct = umbral_pct(db, org)
+    filas = sorted((_lote(db, l, pct, hoy) for l in lotes), key=lambda f: (-f["pendientes"]["bajas_prioritarias"], -f["total"], f["galpon"]))
     visitas = (
         db.query(VisitaTecnica).filter(VisitaTecnica.lote_id.in_([l.id for l in lotes] or [0]), VisitaTecnica.estado == "PROGRAMADA")
         .order_by(VisitaTecnica.fecha).all()
     )
     por_id = {l.id: l for l in lotes}
     return {
-        "umbral": umbral,
+        "umbral_pct": pct,
         "lotes": filas,
         "total": sum(f["total"] for f in filas),
         # Almacén de medicamentos del cliente: lotes vencidos o por vencer que todavía tienen existencias.

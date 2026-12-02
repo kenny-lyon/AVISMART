@@ -109,6 +109,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         ...(puede("PRODUCTOR", "OPERARIO") ? [{ to: "/registro", label: "Registro del día", icono: "registro" as const }] : []),
         { to: "/alertas", label: "Alertas", icono: "alertas" as const, contador: abiertas, urgente: true },
         { to: "/camara", label: "Cámara", icono: "camara" as const },
+        // El veterinario compara mortalidad, conversión y antibióticos entre campañas (sin los datos económicos).
+        ...(puede("VETERINARIO") ? [{ to: "/comparativo", label: "Comparativo", icono: "grafico" as const }] : []),
       ],
     },
     {
@@ -125,7 +127,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       ],
     },
   ];
-  if (puede("ADMIN", "PRODUCTOR")) {
+  if (puede("PRODUCTOR")) {
     grupos.push({
       titulo: "Gestión",
       items: [
@@ -194,7 +196,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       )}
-      {sinLotes ? <SinLotes puedeConfigurar={puede("ADMIN", "PRODUCTOR")} /> : children}
+      {sinLotes ? <SinLotes puedeConfigurar={puede("PRODUCTOR")} /> : children}
     </Layout>
   );
 }

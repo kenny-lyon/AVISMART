@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from . import evidencias, visitas
 from .db import get_db
-from .logic import umbral_mortalidad
+from .logic import umbral_aves, umbral_pct, vivas_al_inicio
 from .models import AdjuntoLote, Alerta, RegistroDiario, RevisionBajas, Usuario
 from .notifications import notificar_alertas
 from .security import organizacion_de, require
@@ -20,8 +20,11 @@ from .security import organizacion_de, require
 router = APIRouter()
 
 DICTAMENES = {"NORMAL": "Mortalidad normal", "VISITA": "Requiere visita", "BROTE": "Posible brote"}
+CAUSA_NORMAL = "Mortalidad esperable para la edad"
 CAUSAS = [
+    CAUSA_NORMAL,
     "Síndrome ascítico (mal de altura)",
+    "Colibacilosis u otra infección bacteriana",
     "Muerte súbita",
     "Amontonamiento por frío",
     "Enfermedad respiratoria",
@@ -33,7 +36,7 @@ CAUSAS = [
 ]
 DIAS_VISITA = 14
 
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
 veterinario = require("VETERINARIO")
 
 
@@ -71,7 +74,7 @@ def catalogo(_: Usuario = Depends(cliente)):
 def listar(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = Depends(cliente)):
     """Días con bajas del lote, del más reciente al más antiguo, con sus fotos y la revisión del veterinario."""
     lote = evidencias._lote_del_usuario(db, lote_id, usuario)
-    umbral = umbral_mortalidad(db, organizacion_de(usuario))
+    pct = umbral_pct(db, organizacion_de(usuario))
     registros = sorted(lote.registros, key=lambda r: r.fecha)
     vivas = lote.poblacion_inicial
     filas = []
@@ -93,16 +96,36 @@ def listar(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = Depen
             "dia": (r.fecha - lote.fecha_ingreso).days,
             "mortalidad": r.mortalidad,
             "porcentaje": round(r.mortalidad / vivas_ese_dia * 100, 2) if vivas_ese_dia else 0,
-            "prioridad": r.mortalidad > umbral,
+            "umbral_aves": umbral_aves(pct, vivas_ese_dia),
+            "prioridad": r.mortalidad > umbral_aves(pct, vivas_ese_dia),
             "fotos": [a for a in propios if a["seccion"] == "BAJAS"],
             "revision": _revision(revision, nombres, [a for a in propios if a["seccion"] == "REVISION"]) if revision else None,
         })
+    # Solo los días sobre el umbral exigen dictamen; los demás se pueden dar por normales de una vez.
     return {
-        "umbral": umbral,
+        "umbral_pct": pct,
         "activo": lote.estado == "ACTIVO",
-        "pendientes": sum(1 for d in dias if d["revision"] is None),
+        "pendientes": sum(1 for d in dias if d["revision"] is None and d["prioridad"]),
+        "normales_sin_revisar": sum(1 for d in dias if d["revision"] is None and not d["prioridad"]),
         "dias": dias,
     }
+
+
+@router.post("/api/lotes/{lote_id}/bajas/normales")
+def dar_por_normales(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = Depends(veterinario)):
+    """Dictamen «mortalidad normal» para todos los días sin revisar que no superan el umbral."""
+    lote = evidencias._lote_del_usuario(db, lote_id, usuario)
+    if lote.estado != "ACTIVO":
+        raise HTTPException(status_code=400, detail="El lote ya está cerrado")
+    pct = umbral_pct(db, organizacion_de(usuario))
+    revisados = {r.registro_id for r in db.query(RevisionBajas.registro_id).filter(RevisionBajas.lote_id == lote.id)}
+    dias = [r for r in lote.registros
+            if 0 < r.mortalidad <= umbral_aves(pct, vivas_al_inicio(lote, r.fecha)) and r.id not in revisados]
+    for r in dias:
+        db.add(RevisionBajas(registro_id=r.id, lote_id=lote.id, veterinario_id=usuario.id, dictamen="NORMAL", causa=CAUSA_NORMAL,
+                             observaciones="Revisados en conjunto: bajas bajo el umbral.", creada_en=datetime.now()))
+    db.commit()
+    return {"revisados": len(dias)}
 
 
 @router.post("/api/registros/{registro_id}/revision")
@@ -147,11 +170,11 @@ def revisar(registro_id: int, body: RevisionIn, db: Session = Depends(get_db), u
     db.add(revision)
     evidencias.vincular_revision(db, lote, registro.id, body.adjuntos, usuario)
 
-    # La alerta de mortalidad de ese día queda atendida con el dictamen.
-    inicio = datetime.combine(registro.fecha, datetime.min.time())
+    # La alerta de mortalidad de ese día queda atendida con el dictamen (se busca por el día del registro, aunque
+    # el registro haya llegado tarde).
     for alerta in db.query(Alerta).filter(
         Alerta.lote_id == lote.id, Alerta.tipo == "SALUD", Alerta.estado != "ATENDIDA",
-        Alerta.mensaje.startswith("Mortalidad"), Alerta.creada_en >= inicio, Alerta.creada_en < inicio + timedelta(days=1),
+        Alerta.mensaje.startswith("Mortalidad"), Alerta.fecha_ref == registro.fecha,
     ):
         alerta.estado = "ATENDIDA"
         alerta.observacion = f"{DICTAMENES[body.dictamen]}: {body.causa}."

@@ -132,7 +132,7 @@ export default function Registro() {
           mortalidad: Number(datos.mortalidad),
           alimento_kg: Number(datos.alimento),
           agua_l: Number(datos.agua),
-          peso_muestra_g: calculado ? Math.round(calculado.promedio) : Number(datos.peso),
+          peso_muestra_g: calculado ? Math.round(calculado.promedio) : datos.peso === "" ? null : Number(datos.peso),
           fase_alimento: fase || panel?.alimento_hoy?.nombre || "",
           adjuntos: evidencias.map((a) => a.id),
           descartadas: Number(datos.descartadas || 0),
@@ -177,6 +177,10 @@ export default function Registro() {
 
   if (!panel) return <p className="muted">{error || "Cargando el lote…"}</p>;
   const anterior = panel.registros[0];
+  // El peso se pide 1 o 2 veces por semana: es obligatorio solo si el lote lleva 7 días sin pesarse (igual que el backend).
+  const ultimoPesaje = panel.registros.find((r) => r.peso_muestra_g && r.fecha <= dia);
+  const diasSinPesar = Math.round((Date.parse(dia) - Date.parse(ultimoPesaje?.fecha ?? panel.lote.fecha_ingreso)) / 86_400_000);
+  const pesoObligatorio = diasSinPesar >= 7;
   const cerrado = panel.lote.estado !== "ACTIVO";
   const set = (k: keyof typeof VACIO) => (e: React.ChangeEvent<HTMLInputElement>) => setDatos({ ...datos, [k]: valorCampo(e) });
   const pendienteDelDia = enCola.some((p) => p.loteId === loteId && p.fecha === dia);
@@ -262,7 +266,7 @@ export default function Registro() {
                   </Campo>
                 </Seccion>
                 <Seccion titulo="2. Bajas">
-                  <Campo label="Aves muertas" ayuda={`Alerta si supera ${panel.umbral_mortalidad} aves.`}>
+                  <Campo label="Aves muertas" ayuda={`Alerta si supera ${panel.umbral_mortalidad} aves (${num(panel.umbral_mortalidad_pct, 2)} % de las vivas).`}>
                     <input type="number" min="0" max={panel.aves_vivas} inputMode="numeric" value={datos.mortalidad} onChange={set("mortalidad")} placeholder={anterior ? `Anterior: ${anterior.mortalidad}` : "0"} required />
                   </Campo>
                   <Campo label="De ellas, sacrificadas" ayuda="Aves débiles o cojas que se retiraron. El resto murió sola.">
@@ -323,12 +327,14 @@ export default function Registro() {
                     </>
                   )}
                   <Campo
-                    label="Peso promedio por ave (g)"
+                    label={pesoObligatorio ? "Peso promedio por ave (g)" : "Peso promedio por ave (g) · opcional hoy"}
                     ayuda={calculado
                       ? `${calculado.texto} Para hoy la curva ${panel.lote.linea} espera cerca de ${num(panel.peso_esperado_g)} g.`
-                      : `Para hoy la curva ${panel.lote.linea} espera cerca de ${num(panel.peso_esperado_g)} g.`}
+                      : pesoObligatorio
+                        ? `El lote lleva ${diasSinPesar} días sin pesarse: anota el peso de hoy. La curva ${panel.lote.linea} espera cerca de ${num(panel.peso_esperado_g)} g.`
+                        : `Pesa 1 o 2 veces por semana; los otros días déjalo vacío. La curva ${panel.lote.linea} espera cerca de ${num(panel.peso_esperado_g)} g.`}
                   >
-                    <input type="number" min="25" max="6000" step="1" inputMode="numeric" value={calculado ? Math.round(calculado.promedio) : datos.peso} onChange={set("peso")} placeholder={`≈ ${Math.round(panel.peso_esperado_g)}`} required readOnly={!!calculado} />
+                    <input type="number" min="25" max="6000" step="1" inputMode="numeric" value={calculado ? Math.round(calculado.promedio) : datos.peso} onChange={set("peso")} placeholder={`≈ ${Math.round(panel.peso_esperado_g)}`} required={pesoObligatorio} readOnly={!!calculado} />
                   </Campo>
                   {zona("PESAJE", "Foto de la balanza con el grupo de pollos pesado o de la hoja de pesaje.")}
                 </Seccion>
@@ -347,13 +353,13 @@ export default function Registro() {
               <div><span>Día de vida</span><strong>{panel.dia_vida}</strong></div>
               <div><span>Aves vivas</span><strong>{num(panel.aves_vivas)}</strong></div>
               <div><span>Peso esperado hoy</span><strong>{num(panel.peso_esperado_g)} g</strong></div>
-              <div><span>Umbral de mortalidad</span><strong>{panel.umbral_mortalidad} aves/día</strong></div>
+              <div><span>Umbral de mortalidad</span><strong>{num(panel.umbral_mortalidad_pct, 2)} % · {panel.umbral_mortalidad} aves/día</strong></div>
               <div><span>Último registro</span><strong>{anterior ? fecha(anterior.fecha) : "—"}</strong></div>
               {anterior && (
                 <>
                   <div><span>Bajas</span><strong>{anterior.mortalidad}</strong></div>
                   <div><span>Alimento / agua</span><strong>{num(anterior.alimento_kg, 1)} kg · {num(anterior.agua_l, 1)} L</strong></div>
-                  <div><span>Peso</span><strong>{num(anterior.peso_muestra_g)} g</strong></div>
+                  <div><span>Último pesaje</span><strong>{ultimoPesaje ? `${num(ultimoPesaje.peso_muestra_g ?? 0)} g · ${fecha(ultimoPesaje.fecha)}` : "—"}</strong></div>
                 </>
               )}
             </div>

@@ -9,6 +9,13 @@ import { EstadoSensor } from "../components/SensorGalpon";
 
 const DICTAMEN: Record<string, string> = { NORMAL: "Normal", VISITA: "Visita programada", BROTE: "Posible brote" };
 
+/** Fecha y hora local "AAAA-MM-DDTHH:MM" desplazada en días (para los límites del campo de hora). */
+function horaLocal(dias: number) {
+  const d = new Date(Date.now() + dias * 86_400_000);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}T${dos(d.getHours())}:${dos(d.getMinutes())}`;
+}
+
 export default function PanelPage() {
   const { usuario } = useAuth();
   const { loteId } = useLote();
@@ -18,6 +25,8 @@ export default function PanelPage() {
   const [clima, setClima] = useState(false);
   const [temp, setTemp] = useState("");
   const [humedad, setHumedad] = useState("");
+  // Vacío = la lectura es de ahora.
+  const [cuando, setCuando] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [exterior, setExterior] = useState<ClimaExterior | null>(null);
 
@@ -41,11 +50,12 @@ export default function PanelPage() {
     try {
       const data = await api<{ alertas: { mensaje: string }[] }>(`/lotes/${loteId}/clima`, {
         method: "POST",
-        body: JSON.stringify({ temperatura: Number(temp), humedad: Number(humedad) }),
+        body: JSON.stringify({ temperatura: Number(temp), humedad: Number(humedad), fecha_hora: cuando || null }),
       });
       setClima(false);
       setTemp("");
       setHumedad("");
+      setCuando("");
       avisar(data.alertas.length ? data.alertas[0].mensaje : "Lectura guardada. El galpón sigue dentro del rango.", data.alertas.length ? "riesgo" : "ok");
       await cargar();
     } catch (err) {
@@ -58,7 +68,7 @@ export default function PanelPage() {
   if (!panel) return <p className="muted">{error || "Cargando el lote…"}</p>;
   const rol = usuario?.rol ?? "";
   const activo = panel.lote.estado === "ACTIVO";
-  const puedeClima = activo && ["PRODUCTOR", "OPERARIO", "ADMIN"].includes(rol);
+  const puedeClima = activo && ["PRODUCTOR", "OPERARIO"].includes(rol);
   const puedeRegistrar = activo && ["PRODUCTOR", "OPERARIO"].includes(rol);
   // El último pesaje se compara con la curva del día en que se pesó, no con la de hoy.
   const pesaje = [...panel.serie].reverse().find((p) => p.peso != null) ?? null;
@@ -109,12 +119,12 @@ export default function PanelPage() {
               Mortalidad acumulada
               <Ayuda titulo="Mortalidad acumulada">
                 Porcentaje de pollitos que murieron desde el ingreso. En engorde lo habitual es terminar la campaña
-                cerca de <b>4–5 %</b>. Además, si en un solo día mueren más de <b>{panel.umbral_mortalidad} aves</b>,
-                el sistema avisa al veterinario.
+                cerca de <b>4–5 %</b>. Además, si en un solo día muere más del <b>{num(panel.umbral_mortalidad_pct, 2)} %</b> de
+                las aves vivas (hoy, <b>{panel.umbral_mortalidad} aves</b>), el sistema avisa al veterinario.
               </Ayuda>
             </span>
             <strong>{num(panel.mortalidad_acumulada, 2)}%</strong>
-            <em>alerta si mueren más de {panel.umbral_mortalidad} en un día</em>
+            <em>alerta si mueren más de {panel.umbral_mortalidad} en un día ({num(panel.umbral_mortalidad_pct, 2)} %)</em>
           </div>
         </article>
         <article className={pesoBajo ? "kpi riesgo" : "kpi"}>
@@ -303,7 +313,7 @@ export default function PanelPage() {
                     </td>
                     <td className="num">{num(row.alimento_kg, 1)}</td>
                     <td className="num">{num(row.agua_l, 1)}</td>
-                    <td className="num">{num(row.peso_muestra_g)}</td>
+                    <td className="num">{row.peso_muestra_g ? num(row.peso_muestra_g) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -339,6 +349,9 @@ export default function PanelPage() {
               </button>
             </div>
           )}
+          <Campo label="Hora de la lectura" ayuda="Déjala vacía si es de ahora. Si la anotaste antes (por ejemplo, en la madrugada), pon su hora: hasta 7 días atrás.">
+            <input type="datetime-local" value={cuando} min={horaLocal(-7)} max={horaLocal(0)} onChange={(e) => setCuando(e.target.value)} />
+          </Campo>
           <Campo label="Temperatura (°C)">
             <input type="number" step="0.1" min="-10" max="50" value={temp} onChange={(e) => setTemp(valorCampo(e))} required />
           </Campo>

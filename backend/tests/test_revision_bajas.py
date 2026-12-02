@@ -70,12 +70,22 @@ class RevisionBajasTest(unittest.TestCase):
 
     def test_dias_con_bajas_con_fotos_y_prioridad(self):
         lista = self.bajas()
-        self.assertEqual(lista["pendientes"], 2, "todos los días con al menos una baja")
+        self.assertEqual((lista["pendientes"], lista["normales_sin_revisar"]), (1, 1), "solo el día sobre el umbral exige dictamen")
         hoy, ayer = lista["dias"]
         self.assertTrue(hoy["prioridad"], "25 bajas superan el umbral de 20")
         self.assertFalse(ayer["prioridad"])
         self.assertEqual([f["nombre"] for f in hoy["fotos"]], ["bajas.png"])
-        self.assertEqual(self.bajas("prod")["pendientes"], 2, "el productor también ve la lista")
+        self.assertEqual(self.bajas("prod")["pendientes"], 1, "el productor también ve la lista")
+
+    def test_dar_por_normales_los_dias_bajo_el_umbral(self):
+        normales = lambda quien: self.client.post(f"/api/lotes/{self.lote}/bajas/normales", headers=self.h[quien])  # noqa: E731
+        self.assertEqual(normales("prod").status_code, 403, "solo el veterinario")
+        r = normales("vet")
+        self.assertEqual(r.json()["revisados"], 1, "el día de 4 bajas; el de 25 sigue pendiente")
+        lista = self.bajas()
+        self.assertEqual((lista["pendientes"], lista["normales_sin_revisar"]), (1, 0))
+        self.assertEqual(lista["dias"][1]["revision"]["causa"], "Mortalidad esperable para la edad")
+        self.assertEqual(normales("vet").json()["revisados"], 0, "no repite")
 
     def test_solo_el_veterinario_evalua_y_una_vez(self):
         dia = self.bajas()["dias"][1]["registro_id"]

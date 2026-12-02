@@ -1,3 +1,4 @@
+import math
 from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
@@ -89,21 +90,31 @@ def rango_temperatura(dia: int) -> tuple[float, float]:
     return (20.0, 25.0)
 
 
+UMBRAL_PCT = 0.4  # % de las aves vivas que mueren en un día: 20 aves en un lote de 5000
+
+
 def clave_umbral(organizacion_id: int | None) -> str:
-    return f"mortalidad_diaria:{organizacion_id}" if organizacion_id else "mortalidad_diaria"
+    # El umbral es un porcentaje (antes eran aves fijas, con la clave «mortalidad_diaria»: ya no se usa).
+    return f"mortalidad_pct:{organizacion_id}" if organizacion_id else "mortalidad_pct"
 
 
-def umbral_mortalidad(db: Session, organizacion_id: int | None = None) -> int:
-    """Umbral de la organización; si no lo configuró, usa el valor general."""
+def umbral_pct(db: Session, organizacion_id: int | None = None) -> float:
+    """Umbral de mortalidad diaria de la organización, en % de las aves vivas."""
     row = db.get(Configuracion, clave_umbral(organizacion_id)) if organizacion_id else None
-    if row is None:
-        row = db.get(Configuracion, "mortalidad_diaria")
-    if row is None:
-        return 20
     try:
-        return int(row.valor)
+        return float(row.valor) if row else UMBRAL_PCT
     except ValueError:
-        return 20
+        return UMBRAL_PCT
+
+
+def umbral_aves(pct: float, vivas: int) -> int:
+    """Aves muertas en un día a partir de las cuales (sin incluirlas) se avisa, para ese número de aves vivas."""
+    return max(1, math.ceil(vivas * pct / 100)) if vivas > 0 else 1
+
+
+def vivas_al_inicio(lote: Lote, fecha: date) -> int:
+    """Aves vivas al empezar ese día (antes de las bajas del día)."""
+    return lote.poblacion_inicial - sum(r.mortalidad for r in lote.registros if r.fecha < fecha)
 
 
 def organizacion_del_lote(lote: Lote) -> int | None:
@@ -113,13 +124,12 @@ def organizacion_del_lote(lote: Lote) -> int | None:
 
 
 def _existe_alerta(db: Session, lote_id: int, tipo: str, hoy: date, motivo: str = "") -> bool:
-    inicio = datetime.combine(hoy, datetime.min.time())
-    fin = datetime.combine(hoy, datetime.max.time())
+    """¿Ya hay una alerta de este tipo para ese día? Se compara con el día al que corresponde, no con cuándo se creó:
+    un registro atrasado no debe tapar la alerta del día de hoy."""
     consulta = db.query(Alerta).filter(
         Alerta.lote_id == lote_id,
         Alerta.tipo == tipo,
-        Alerta.creada_en >= inicio,
-        Alerta.creada_en <= fin,
+        Alerta.fecha_ref == hoy,
     )
     if motivo:
         consulta = consulta.filter(Alerta.mensaje.startswith(motivo))
@@ -145,7 +155,9 @@ def _crear(db: Session, lote_id: int, tipo: str, mensaje: str, veterinario: bool
 def evaluar_registro(db: Session, lote: Lote, registro: RegistroDiario) -> list[Alerta]:
     nuevas: list[Alerta] = []
     hoy = registro.fecha
-    umbral = umbral_mortalidad(db, organizacion_del_lote(lote))
+    pct = umbral_pct(db, organizacion_del_lote(lote))
+    vivas = vivas_al_inicio(lote, hoy)
+    umbral = umbral_aves(pct, vivas)
 
     if registro.mortalidad > umbral and not _existe_alerta(db, lote.id, "SALUD", hoy, "Mortalidad"):
         nuevas.append(
@@ -153,7 +165,8 @@ def evaluar_registro(db: Session, lote: Lote, registro: RegistroDiario) -> list[
                 db,
                 lote.id,
                 "SALUD",
-                f"Mortalidad del día: {registro.mortalidad} aves. El umbral configurado es {umbral}.",
+                f"Mortalidad del {hoy:%d/%m/%Y}: {registro.mortalidad} aves ({registro.mortalidad / vivas * 100:.2f} % de las vivas). "
+                f"El umbral es {pct:g} % ({umbral} aves).",
                 True,
             )
         )
@@ -202,6 +215,8 @@ def evaluar_registro(db: Session, lote: Lote, registro: RegistroDiario) -> list[
                     False,
                 )
             )
+    for alerta in nuevas:
+        alerta.fecha_ref = hoy
     return nuevas
 
 
@@ -243,6 +258,8 @@ def evaluar_clima(db: Session, lote: Lote, lectura: LecturaAmbiental) -> list[Al
         nuevas.append(_crear(db, lote.id, "AMBIENTE", f"CO₂ de {lectura.co2_ppm:.0f} ppm: supera {LIMITE_CO2_PPM} ppm. Aumenta la ventilación.", False))
     if lectura.nh3_ppm is not None and lectura.nh3_ppm > LIMITE_NH3_PPM and not _existe_alerta(db, lote.id, "AMBIENTE", hoy, "Amoníaco"):
         nuevas.append(_crear(db, lote.id, "AMBIENTE", f"Amoníaco de {lectura.nh3_ppm:.0f} ppm: supera {LIMITE_NH3_PPM} ppm. Revisa la cama y la ventilación.", False))
+    for alerta in nuevas:
+        alerta.fecha_ref = hoy
     return nuevas
 
 
@@ -259,19 +276,24 @@ def indicadores(db: Session, lote: Lote) -> dict:
     aves = max(lote.poblacion_inicial - muertes, 0)
     mortalidad_pct = (muertes / lote.poblacion_inicial * 100) if lote.poblacion_inicial else 0
     alimento = sum(r.alimento_kg for r in registros)
-    ultimo = registros[-1] if registros else None
+    # El peso no se anota todos los días (0 = no se pesó): los indicadores van al último día pesado, con el
+    # alimento consumido hasta ese día.
+    pesados = [r for r in registros if r.peso_muestra_g]
+    ultimo = pesados[-1] if pesados else None
     peso_inicial = lote.peso_llegada_g or peso_esperado(0, lote.linea)
     peso_actual = ultimo.peso_muestra_g if ultimo else peso_inicial
     dia = dia_vida(lote)
+    dia_peso = (ultimo.fecha - lote.fecha_ingreso).days if ultimo else dia
     esperado = peso_esperado(dia, lote.linea)
     ganancia_g = peso_actual - peso_inicial
     biomasa_kg = aves * max(ganancia_g, 0) / 1000
-    fcr = (alimento / biomasa_kg) if biomasa_kg > 0 else None
-    ganancia_diaria = (ganancia_g / dia) if dia else 0
+    alimento_al_pesar = sum(r.alimento_kg for r in registros if ultimo is None or r.fecha <= ultimo.fecha)
+    fcr = (alimento_al_pesar / biomasa_kg) if biomasa_kg > 0 else None
+    ganancia_diaria = (ganancia_g / dia_peso) if dia_peso else 0
     epef = None
-    if fcr and dia and fcr > 0:
+    if fcr and dia_peso and fcr > 0:
         viabilidad = (aves / lote.poblacion_inicial * 100) if lote.poblacion_inicial else 0
-        epef = (viabilidad * (peso_actual / 1000)) / (dia * fcr) * 100
+        epef = (viabilidad * (peso_actual / 1000)) / (dia_peso * fcr) * 100
 
     serie = []
     por_dia = {(r.fecha - lote.fecha_ingreso).days: r for r in registros}
@@ -281,7 +303,7 @@ def indicadores(db: Session, lote: Lote) -> dict:
             {
                 "dia": d,
                 "esperado": round(peso_esperado(d, lote.linea), 1),
-                "peso": round(reg.peso_muestra_g, 1) if reg else None,
+                "peso": round(reg.peso_muestra_g, 1) if reg and reg.peso_muestra_g else None,
                 "mortalidad": reg.mortalidad if reg else None,
             }
         )
@@ -338,7 +360,7 @@ def indicadores(db: Session, lote: Lote) -> dict:
                 "mortalidad": r.mortalidad,
                 "alimento_kg": r.alimento_kg,
                 "agua_l": r.agua_l,
-                "peso_muestra_g": r.peso_muestra_g,
+                "peso_muestra_g": r.peso_muestra_g or None,
                 "revision": revisiones.get(r.id),
             }
             for r in reversed(registros[-8:])
@@ -423,13 +445,14 @@ def cerrar_recordatorios_vacuna(db: Session, vacuna: Vacunacion, motivo: str) ->
 
 
 def cerrar_recordatorios_lote(db: Session, lote_id: int) -> None:
+    """Al cerrar el lote se cierran todas sus alertas abiertas: ya no hay nada que atender en ese galpón."""
     for alerta in (
         db.query(Alerta)
-        .filter(Alerta.tipo == "RECORDATORIO", Alerta.lote_id == lote_id, Alerta.estado != "ATENDIDA")
+        .filter(Alerta.lote_id == lote_id, Alerta.estado != "ATENDIDA")
         .all()
     ):
         alerta.estado = "ATENDIDA"
-        alerta.observacion = "Cerrado automáticamente al cerrar el lote."
+        alerta.observacion = "Se cerró con el lote."
 
 
 def carencias_activas(db: Session, lote_id: int, referencia: date | None = None) -> list[dict]:

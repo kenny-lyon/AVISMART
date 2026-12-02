@@ -53,7 +53,7 @@ export default function Visitas() {
   const [errorForm, setErrorForm] = useState("");
 
   const esVet = usuario?.rol === "VETERINARIO";
-  const esProductor = usuario?.rol === "PRODUCTOR" || usuario?.rol === "ADMIN";
+  const esProductor = usuario?.rol === "PRODUCTOR";
 
   useEffect(() => {
     api<Catalogo>("/catalogo/visitas").then(setCat).catch((err) => setError(mensajeError(err)));

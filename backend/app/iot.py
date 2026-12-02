@@ -23,8 +23,8 @@ from .notifications import notificar_alertas
 from .security import organizacion_de, require
 
 router = APIRouter()
-gestor = require("ADMIN", "PRODUCTOR")
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
+gestor = require("PRODUCTOR")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
 
 INTERVALO_MINIMO = timedelta(seconds=50)  # un envío por minuto por galpón
 MINUTOS_EN_LINEA = 10  # sin lecturas en este tiempo, el sensor figura «sin señal»

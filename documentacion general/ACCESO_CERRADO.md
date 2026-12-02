@@ -10,7 +10,7 @@ AviSmart no ofrece registro público. Una instalación atiende a varios clientes
    - **Productor:** el responsable del cliente. Gestiona granjas avícolas, galpones y lotes, y da de alta, desactiva o restablece a sus **Operarios y Médicos veterinarios**.
    - **Operario:** registro diario del galpón.
    - **Médico veterinario:** valida sanidad y ajusta el **umbral de mortalidad**.
-   - El rol `ADMIN` ya no se crea para clientes; solo existe en la organización **Demostración**.
+   - El rol heredado `ADMIN` se retiró: el productor administra su cliente y la plataforma administra AviSmart. Las cuentas `ADMIN` que quedaban (solo en **Demostración**) se desactivan solas al arrancar el sistema.
 
 ## Primera cuenta de la instalación
 

@@ -20,8 +20,8 @@ export default function InventarioAlimento({ loteId, faseActual, fechaIngreso }:
     api<Inventario>(`/lotes/${loteId}/inventario`).then(setDatos).catch((err) => setError(mensajeError(err)));
   }, [loteId]);
 
-  const recibe = datos?.activo && (usuario?.rol === "PRODUCTOR" || usuario?.rol === "OPERARIO" || usuario?.rol === "ADMIN");
-  const borra = datos?.activo && (usuario?.rol === "PRODUCTOR" || usuario?.rol === "ADMIN");
+  const recibe = datos?.activo && (usuario?.rol === "PRODUCTOR" || usuario?.rol === "OPERARIO");
+  const borra = datos?.activo && (usuario?.rol === "PRODUCTOR");
 
   function nueva() {
     setForm({ ...VACIA, fecha: hoyLocal(), fase: faseActual ?? datos?.fases[0] ?? "" });
@@ -49,6 +49,15 @@ export default function InventarioAlimento({ loteId, faseActual, fechaIngreso }:
     }
   }
 
+  async function pasarSobrante() {
+    try {
+      setDatos(await api<Inventario>(`/lotes/${loteId}/inventario/sobrante`, { method: "POST" }));
+      avisar("El alimento del lote anterior quedó en el inventario de este lote.");
+    } catch (err) {
+      avisar(mensajeError(err, "No se pasó el alimento"), "riesgo");
+    }
+  }
+
   async function quitar(id: number) {
     if (!window.confirm("Se quitará esta entrega y el inventario se recalculará. ¿Continuar?")) return;
     try {
@@ -71,6 +80,16 @@ export default function InventarioAlimento({ loteId, faseActual, fechaIngreso }:
         descripcion="Lo que llegó a la granja menos lo que se anota cada día en el registro."
         acciones={recibe && <button className="btn primario small" type="button" onClick={nueva}><Icon name="mas" size={15} /> Registrar entrega</button>}
       >
+        {datos.sobrante && recibe && (
+          <div className="aviso info pendientes-fila" style={{ marginBottom: 12 }}>
+            <Icon name="alimento" />
+            <span>
+              Del lote anterior de este galpón ({datos.sobrante.lote}) quedaron <b>{num(datos.sobrante.kg)} kg</b> de alimento
+              ({datos.sobrante.por_fase.map((f) => `${f.fase} ${num(f.kg)} kg`).join(", ")}). Si sigue en el galpón, pásalo a este lote: entra sin costo, porque ya se pagó en la campaña anterior.
+            </span>
+            <button className="btn small" type="button" onClick={pasarSobrante}>Pasar a este lote</button>
+          </div>
+        )}
         {!r ? (
           <Vacio icono="alimento" titulo="Sin entregas registradas" texto="Registra cada entrega de alimento con su guía: así sabrás cuántos días te alcanza y cuándo pedir." />
         ) : (
@@ -83,9 +102,19 @@ export default function InventarioAlimento({ loteId, faseActual, fechaIngreso }:
             )}
             <div className="prediccion">
               <div className={poco ? "bajo" : "bien"}>
-                <span>Quedan</span>
-                <strong>{num(Math.max(r.existencias_kg, 0))} kg</strong>
-                <small>{num(r.recibido_kg)} kg recibidos · {num(r.consumido_kg)} kg consumidos</small>
+                {r.existencias_kg < 0 ? (
+                  <>
+                    <span>Sin entrega registrada</span>
+                    <strong>{num(-r.existencias_kg)} kg</strong>
+                    <small>se anotó más consumo que lo recibido: falta registrar una entrega</small>
+                  </>
+                ) : (
+                  <>
+                    <span>Quedan</span>
+                    <strong>{num(r.existencias_kg)} kg</strong>
+                    <small>{num(r.recibido_kg)} kg recibidos · {num(r.consumido_kg)} kg consumidos</small>
+                  </>
+                )}
               </div>
               <div className={poco ? "bajo" : ""}>
                 <span>Alcanza para</span>

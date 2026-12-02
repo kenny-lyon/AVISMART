@@ -19,9 +19,9 @@ from .models import Galpon, Granja, InspeccionBioseguridad, LimpiezaGalpon, Lote
 from .security import organizacion_de, require
 
 router = APIRouter()
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
-registra = require("ADMIN", "PRODUCTOR", "VETERINARIO")
-limpia = require("ADMIN", "PRODUCTOR", "OPERARIO")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
+registra = require("PRODUCTOR", "VETERINARIO")
+limpia = require("PRODUCTOR", "OPERARIO")
 
 DIAS_INSPECCION = 30
 DIAS_VACIO = 14

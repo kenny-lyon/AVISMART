@@ -27,8 +27,10 @@ def ensure_schema() -> None:
         for columna, tipo in (("version_sesion", "INTEGER DEFAULT 0"), ("reset_token_hash", "VARCHAR(64)"), ("reset_expira", "DATETIME")):
             if columna not in usuario_cols:
                 conn.execute(text(f"ALTER TABLE usuarios ADD COLUMN {columna} {tipo}"))
-        # La versión actual unifica al propietario y al administrador de granja.
+        # El rol heredado ADMIN (antes SUPERADMIN) se retiró: el productor administra el cliente y la plataforma, AviSmart.
+        # Sus cuentas se conservan desactivadas (no pueden entrar), sin borrar su historial.
         conn.execute(text("UPDATE usuarios SET rol = 'ADMIN' WHERE rol = 'SUPERADMIN'"))
+        conn.execute(text("UPDATE usuarios SET activo = 0 WHERE rol = 'ADMIN' AND activo = 1"))
         # El rol del personal de galpón pasó a llamarse OPERARIO (antes OPERATIVO).
         conn.execute(text("UPDATE usuarios SET rol = 'OPERARIO' WHERE rol = 'OPERATIVO'"))
         conn.execute(
@@ -92,6 +94,19 @@ def ensure_schema() -> None:
             conn.execute(text("ALTER TABLE alertas ADD COLUMN notificacion_error TEXT DEFAULT ''"))
         if "notificada_en" not in alerta_cols:
             conn.execute(text("ALTER TABLE alertas ADD COLUMN notificada_en DATETIME"))
+        trat_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tratamientos)")).fetchall()}
+        if trat_cols and "observacion_vet" not in trat_cols:
+            conn.execute(text("ALTER TABLE tratamientos ADD COLUMN observacion_vet TEXT DEFAULT ''"))
+        if alerta_cols and "fecha_ref" not in alerta_cols:
+            conn.execute(text("ALTER TABLE alertas ADD COLUMN fecha_ref DATE"))
+        if alerta_cols:
+            # Las alertas anteriores se crearon el mismo día del registro: su día es el de creación.
+            conn.execute(text("UPDATE alertas SET fecha_ref = substr(creada_en, 1, 10) WHERE fecha_ref IS NULL"))
+            # Un lote cerrado no deja alertas abiertas (antes quedaban para siempre en la lista y en la campana).
+            conn.execute(text(
+                "UPDATE alertas SET estado = 'ATENDIDA', observacion = 'Se cerró con el lote.' "
+                "WHERE estado != 'ATENDIDA' AND lote_id IN (SELECT id FROM lotes WHERE estado != 'ACTIVO')"
+            ))
         if alerta_cols and "correo_estado" not in alerta_cols:
             conn.execute(text("ALTER TABLE alertas ADD COLUMN correo_estado VARCHAR(20) DEFAULT 'PENDIENTE'"))
         if alerta_cols and "correo_en" not in alerta_cols:

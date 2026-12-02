@@ -1,7 +1,7 @@
 """Alertas por correo.
 
 Cada persona elige si recibe alertas por correo y de qué tipos (Ajustes → Notificaciones). Sin elección
-guardada vale lo de su rol: productor y administrador, todas; veterinario, las sanitarias; operario, ninguna.
+guardada vale lo de su rol: productor, todas; veterinario, las sanitarias; operario, ninguna.
 Las alertas que nacen juntas (un registro del día puede dar varias) van en un solo correo por persona.
 El envío corre en segundo plano para no demorar el registro.
 """
@@ -32,7 +32,6 @@ TIPOS = {
     "ALIMENTO": "Alimento por agotarse",
 }
 POR_ROL = {
-    "ADMIN": list(TIPOS),
     "PRODUCTOR": list(TIPOS),
     "VETERINARIO": ["SALUD", "RECORDATORIO", "VISITA"],
     "OPERARIO": [],

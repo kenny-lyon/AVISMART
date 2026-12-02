@@ -11,7 +11,6 @@ import { valorCampo } from "../textos";
 
 /** Qué cuentas crea y gestiona cada rol del cliente (lo mismo que valida el backend). */
 const PERSONAL: Partial<Record<Rol, { crea: Rol[]; gestiona: Rol[] }>> = {
-  ADMIN: { crea: ["OPERARIO", "VETERINARIO"], gestiona: ["ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO"] },
   PRODUCTOR: { crea: ["OPERARIO", "VETERINARIO"], gestiona: ["OPERARIO", "VETERINARIO"] },
 };
 
@@ -21,7 +20,7 @@ export default function Configuracion() {
   const avisar = useToast();
   const rol = usuario?.rol ?? "OPERARIO";
   const personal = PERSONAL[rol];
-  const veUmbral = rol === "VETERINARIO" || rol === "ADMIN";
+  const veUmbral = rol === "VETERINARIO";
   const pestanas = [
     ...(personal ? [{ id: "cuentas", label: "Personal" }] : []),
     ...(veUmbral ? [{ id: "parametros", label: "Parámetros de alerta" }] : []),
@@ -30,18 +29,18 @@ export default function Configuracion() {
   ];
   const pedida = new URLSearchParams(window.location.search).get("pestana");
   const [pestana, setPestana] = useState(pestanas.some((p) => p.id === pedida) ? pedida! : pestanas[0].id);
-  const [umbral, setUmbral] = useState(String(resumen?.umbral_mortalidad ?? 20));
+  const [umbral, setUmbral] = useState(String(resumen?.umbral_mortalidad_pct ?? 0.4));
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
-    if (resumen) setUmbral(String(resumen.umbral_mortalidad));
+    if (resumen) setUmbral(String(resumen.umbral_mortalidad_pct));
   }, [resumen]);
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
     setGuardando(true);
     try {
-      await api("/umbral", { method: "PUT", body: JSON.stringify({ mortalidad_diaria: Number(umbral) }) });
+      await api("/umbral", { method: "PUT", body: JSON.stringify({ mortalidad_pct: Number(umbral) }) });
       await recargar();
       avisar("Umbral actualizado. El próximo registro del día lo va a usar.");
     } catch (err) {
@@ -92,10 +91,13 @@ export default function Configuracion() {
       {pestana === "cuenta" && <MiCuenta />}
 
       {pestana === "parametros" && veUmbral && (
-        <Panel titulo="Umbral de mortalidad diaria" descripcion="Lo define el médico veterinario según el estado sanitario del lote.">
-          <form onSubmit={guardar} style={{ maxWidth: 420 }}>
-            <Campo label="Aves muertas en un día que disparan alerta de salud" ayuda="Se compara con cada registro del día.">
-              <input type="number" min="1" max="500" value={umbral} onChange={(e) => setUmbral(valorCampo(e))} required />
+        <Panel titulo="Umbral de mortalidad diaria" descripcion="Lo define el médico veterinario. Es un porcentaje de las aves vivas, así sirve igual para lotes grandes y chicos.">
+          <form onSubmit={guardar} style={{ maxWidth: 460 }}>
+            <Campo
+              label="Mortalidad de un día que dispara alerta de salud (%)"
+              ayuda={`Se compara con cada registro del día. Con ${umbral || 0} %, en un lote de 5 000 aves la alerta salta con más de ${Math.max(1, Math.ceil(5000 * Number(umbral || 0) / 100))} bajas; en uno de 1 000, con más de ${Math.max(1, Math.ceil(1000 * Number(umbral || 0) / 100))}.`}
+            >
+              <input type="number" min="0.05" max="5" step="0.05" inputMode="decimal" value={umbral} onChange={(e) => setUmbral(valorCampo(e))} required />
             </Campo>
             <button className="btn" type="submit" disabled={guardando} style={{ marginTop: 16 }}>
               {guardando ? "Guardando…" : "Guardar umbral"}

@@ -40,7 +40,7 @@ def referencia(db: Session, lote: Lote, dia: date) -> float:
     edad = (dia - lote.fecha_ingreso).days
     curva = peso_esperado(edad, lote.linea)
     ultimo = (
-        db.query(RegistroDiario).filter(RegistroDiario.lote_id == lote.id, RegistroDiario.fecha < dia)
+        db.query(RegistroDiario).filter(RegistroDiario.lote_id == lote.id, RegistroDiario.fecha < dia, RegistroDiario.peso_muestra_g > 0)
         .order_by(RegistroDiario.fecha.desc()).first()
     )
     if ultimo is None:

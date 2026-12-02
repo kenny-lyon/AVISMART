@@ -57,11 +57,12 @@ def generar_pdf(lote, cierre, panel, registros, vacunas, tratamientos, alertas) 
         elementos.append(Paragraph(f"Observaciones de la recepción: {lote.observaciones}", estilos["BodyText"]))
     elementos.extend([Spacer(1, 6 * mm), Paragraph("Evolución de peso", estilos["Heading2"])])
 
-    puntos = [(i, r.peso_muestra_g) for i, r in enumerate(registros)]
+    # Por día de vida y solo los días que se pesó (0 = sin pesaje).
+    puntos = [((r.fecha - lote.fecha_ingreso).days, r.peso_muestra_g) for r in registros if r.peso_muestra_g]
     if len(puntos) >= 2:
         ancho, alto = 470, 150
         maximo = max(peso for _, peso in puntos) or 1
-        escala_x = ancho / max(len(puntos) - 1, 1)
+        escala_x = ancho / max(puntos[-1][0], 1)
         escala_y = (alto - 25) / maximo
         dibujo = Drawing(ancho, alto)
         dibujo.add(String(0, alto - 12, "Peso de muestra (g)", fontSize=8))
@@ -92,7 +93,7 @@ def generar_pdf(lote, cierre, panel, registros, vacunas, tratamientos, alertas) 
 
     filas = [["Fecha", "Muertes", "Alimento kg", "Agua L", "Peso g"]]
     filas.extend(
-        [[r.fecha.isoformat(), r.mortalidad, r.alimento_kg, r.agua_l, r.peso_muestra_g] for r in registros]
+        [[r.fecha.isoformat(), r.mortalidad, r.alimento_kg, r.agua_l, r.peso_muestra_g or "—"] for r in registros]
     )
     tabla = Table(filas, repeatRows=1, colWidths=[35 * mm, 28 * mm, 35 * mm, 30 * mm, 30 * mm])
     tabla.setStyle(_estilo_tabla(encabezado=True))
@@ -220,7 +221,7 @@ def generar_excel(lote, cierre, panel, registros, vacunas, tratamientos, alertas
     hoja = libro.create_sheet("Registros diarios")
     hoja.append(["Fecha", "Mortalidad", "Sacrificadas", "Alimento kg", "Agua L", "Peso muestra g", "Uniformidad %", "Horas de luz", "Tipo de alimento"])
     for r in registros:
-        hoja.append([r.fecha, r.mortalidad, r.descartadas or 0, r.alimento_kg, r.agua_l, r.peso_muestra_g, r.uniformidad_pct, r.horas_luz, r.fase_alimento or ""])
+        hoja.append([r.fecha, r.mortalidad, r.descartadas or 0, r.alimento_kg, r.agua_l, r.peso_muestra_g or None, r.uniformidad_pct, r.horas_luz, r.fase_alimento or ""])
     if registros:
         grafico = LineChart()
         grafico.title = "Evolución del peso de muestra"

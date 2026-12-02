@@ -16,13 +16,13 @@ from sqlalchemy.orm import Session
 from . import catalogo, evidencias
 from .db import get_db
 from .logic import _crear, _existe_alerta
-from .models import EntregaAlimento, Lote, RegistroDiario, Usuario
+from .models import Alerta, EntregaAlimento, Lote, RegistroDiario, Usuario
 from .security import require
 
 router = APIRouter()
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
-recibe = require("ADMIN", "PRODUCTOR", "OPERARIO")
-gestor = require("ADMIN", "PRODUCTOR")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
+recibe = require("PRODUCTOR", "OPERARIO")
+gestor = require("PRODUCTOR")
 
 DIAS_AVISO = 3
 DIAS_PROMEDIO = 3
@@ -97,15 +97,45 @@ def evaluar(db: Session, lote: Lote, hoy: date) -> list:
     r = resumen(db, lote)
     if not r or r["alcanza_dias"] is None or r["alcanza_dias"] >= DIAS_AVISO or lote.estado != "ACTIVO":
         return []
-    if _existe_alerta(db, lote.id, "ALIMENTO", hoy, "Alimento"):
-        return []
     if r["existencias_kg"] <= 0:
         mensaje = (f"Alimento agotado según el inventario: el consumo anotado supera las entregas en {abs(r['existencias_kg']):,.0f} kg. "
                    "Registra la entrega que falta o haz el pedido.")
     else:
         mensaje = (f"Alimento para {r['alcanza_dias']:.1f} días: quedan {r['existencias_kg']:,.0f} kg y el lote come "
                    f"{r['consumo_diario_kg']:,.0f} kg al día. Haz el pedido.")
-    return [_crear(db, lote.id, "ALIMENTO", mensaje, False)]
+    # Una sola alerta de alimento abierta por lote: si ya hay una, se actualizan sus números en vez de repetirla cada día.
+    abierta = db.query(Alerta).filter(Alerta.lote_id == lote.id, Alerta.tipo == "ALIMENTO", Alerta.estado != "ATENDIDA").first()
+    if abierta:
+        abierta.mensaje = mensaje
+        return []
+    if _existe_alerta(db, lote.id, "ALIMENTO", hoy, "Alimento"):
+        return []
+    alerta = _crear(db, lote.id, "ALIMENTO", mensaje, False)
+    alerta.fecha_ref = hoy
+    return [alerta]
+
+
+DIAS_SOBRANTE = 60  # el alimento del lote anterior del galpón se puede pasar si cerró hace menos de esto
+
+
+def sobrante_anterior(db: Session, lote: Lote) -> dict | None:
+    """Alimento que sobró en el lote anterior del mismo galpón y todavía no se pasó a este lote."""
+    if lote.estado != "ACTIVO":
+        return None
+    previo = (
+        db.query(Lote).filter(Lote.galpon_id == lote.galpon_id, Lote.id != lote.id, Lote.estado != "ACTIVO", Lote.fecha_cierre.isnot(None))
+        .order_by(Lote.fecha_cierre.desc()).first()
+    )
+    if previo is None or (lote.fecha_ingreso - previo.fecha_cierre).days > DIAS_SOBRANTE:
+        return None
+    if db.query(EntregaAlimento).filter(EntregaAlimento.lote_id == lote.id, EntregaAlimento.guia == f"SOBRANTE-{previo.id}").first():
+        return None
+    r = resumen(db, previo)
+    fases = [{"fase": f["fase"], "kg": f["existencias_kg"]} for f in (r["por_fase"] if r else []) if f["existencias_kg"] > 0 and f["fase"] in catalogo.NOMBRES_FASE]
+    if not fases:
+        return None
+    return {"lote_id": previo.id, "lote": f"{previo.linea} · cerrado el {previo.fecha_cierre:%d/%m/%Y}",
+            "kg": round(sum(f["kg"] for f in fases), 1), "por_fase": fases}
 
 
 @router.get("/api/lotes/{lote_id}/inventario")
@@ -114,7 +144,23 @@ def ver(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = Depends(
     entregas = db.query(EntregaAlimento).filter(EntregaAlimento.lote_id == lote.id).order_by(EntregaAlimento.fecha.desc(), EntregaAlimento.id.desc()).all()
     nombres = {u.id: u.nombre for u in db.query(Usuario).filter(Usuario.id.in_({e.usuario_id for e in entregas} or {0}))}
     return {"activo": lote.estado == "ACTIVO", "fases": catalogo.NOMBRES_FASE, "resumen": resumen(db, lote),
-            "entregas": [_entrega(e, nombres) for e in entregas]}
+            "entregas": [_entrega(e, nombres) for e in entregas], "sobrante": sobrante_anterior(db, lote)}
+
+
+@router.post("/api/lotes/{lote_id}/inventario/sobrante")
+def pasar_sobrante(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = Depends(recibe)):
+    """Pasa al lote el alimento que sobró en el lote anterior del galpón, como entregas sin costo (ya se pagó antes)."""
+    lote = evidencias._lote_del_usuario(db, lote_id, usuario)
+    s = sobrante_anterior(db, lote)
+    if s is None:
+        raise HTTPException(status_code=400, detail="No hay alimento del lote anterior para pasar a este lote")
+    for f in s["por_fase"]:
+        db.add(EntregaAlimento(
+            lote_id=lote.id, fecha=lote.fecha_ingreso, fase=f["fase"], kg=f["kg"], costo_total=0,
+            proveedor=f"Sobrante del lote anterior ({s['lote']})", guia=f"SOBRANTE-{s['lote_id']}", usuario_id=usuario.id, creada_en=datetime.now(),
+        ))
+    db.commit()
+    return ver(lote_id, db, usuario)
 
 
 @router.post("/api/lotes/{lote_id}/inventario/entregas")
@@ -130,6 +176,14 @@ def registrar(lote_id: int, body: EntregaIn, db: Session = Depends(get_db), usua
         lote_id=lote.id, fecha=body.fecha, fase=body.fase, kg=round(body.kg, 1), costo_total=body.costo_total,
         proveedor=body.proveedor.strip(), guia=body.guia.strip(), usuario_id=usuario.id, creada_en=datetime.now(),
     ))
+    db.flush()
+    # Si con esta entrega el alimento ya alcanza, la alerta de alimento queda atendida sola.
+    r = resumen(db, lote)
+    if r and r["alcanza_dias"] is not None and r["alcanza_dias"] >= DIAS_AVISO:
+        for alerta in db.query(Alerta).filter(Alerta.lote_id == lote.id, Alerta.tipo == "ALIMENTO", Alerta.estado != "ATENDIDA"):
+            alerta.estado = "ATENDIDA"
+            alerta.atendida_por = usuario.id
+            alerta.observacion = f"Llegaron {body.kg:,.0f} kg de {body.fase}: el alimento alcanza para {r['alcanza_dias']:.0f} días."
     db.commit()
     return ver(lote_id, db, usuario)
 

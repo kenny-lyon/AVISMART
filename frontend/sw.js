@@ -1,10 +1,13 @@
 // AviSmart: guarda la aplicación en el equipo para abrirla sin señal en el galpón.
 // Los datos de la API nunca se guardan aquí (de eso se encarga offline.ts, por usuario y con cierre de sesión).
-const CACHE = "avismart-app-v1";
+// Plantilla: al compilar (vite.config.ts) se escriben la versión y la lista de archivos de la aplicación.
+const CACHE = "avismart-app-__VERSION__";
 const INICIO = ["/", "/images/avismart-logo.png", "/favicon.ico"];
+// Todas las pantallas, aunque todavía no se hayan abierto: así el registro diario abre sin señal.
+const ARCHIVOS = __ARCHIVOS__;
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(INICIO)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([...INICIO, ...ARCHIVOS])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

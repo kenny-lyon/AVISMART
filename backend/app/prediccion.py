@@ -21,7 +21,10 @@ def predecir(lote: Lote, registros: list[RegistroDiario], dia_actual: int) -> di
     if lote.estado != "ACTIVO" or dia_actual >= edad_saca:
         return {"disponible": False, "motivo": f"El lote ya alcanzó la edad de saca (día {edad_saca})."}
 
-    recientes = registros[-DIAS_TENDENCIA:]
+    pesados = [r for r in registros if r.peso_muestra_g]  # 0 = ese día no se pesó
+    if not pesados:
+        return None
+    recientes = pesados[-DIAS_TENDENCIA:]
     razones = [r.peso_muestra_g / peso_esperado((r.fecha - lote.fecha_ingreso).days, lote.linea) for r in recientes]
     razon, variacion = mean(razones), pstdev(razones)
     curva = peso_esperado(edad_saca, lote.linea)

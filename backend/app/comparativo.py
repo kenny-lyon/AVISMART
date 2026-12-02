@@ -16,7 +16,7 @@ from .models import Galpon, Granja, Lote, Usuario
 from .security import organizacion_de, require
 
 router = APIRouter()
-lectura = require("ADMIN", "PRODUCTOR", "VETERINARIO")
+lectura = require("PRODUCTOR", "VETERINARIO")
 
 # Indicadores que se promedian por grupo; True = más alto es mejor.
 METRICAS = {
@@ -84,9 +84,21 @@ def comparativo(db: Session = Depends(get_db), usuario: Usuario = Depends(lectur
         .all()
     )
     filas = [_campana(db, lote) for lote in lotes]
+    por_galpon, por_linea = _promedios(filas, "galpon"), _promedios(filas, "linea")
+    # El veterinario compara lo productivo y sanitario; el resultado económico es del productor.
+    economia = usuario.rol != "VETERINARIO"
+    if not economia:
+        for fila in filas + por_galpon + por_linea:
+            for clave in ECONOMICAS:
+                if clave in fila:
+                    fila[clave] = None
     return {
         "campanas": filas,
-        "por_galpon": _promedios(filas, "galpon"),
-        "por_linea": _promedios(filas, "linea"),
+        "por_galpon": por_galpon,
+        "por_linea": por_linea,
         "mejor_es_mayor": METRICAS,
+        "economia": economia,
     }
+
+
+ECONOMICAS = ("ingreso", "costos", "margen", "costo_kg", "margen_ave", "margen_total")

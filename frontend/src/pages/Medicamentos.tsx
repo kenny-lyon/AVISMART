@@ -36,7 +36,7 @@ export default function Medicamentos() {
   const [verAgotados, setVerAgotados] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [errorForm, setErrorForm] = useState("");
-  const esGestor = usuario?.rol === "PRODUCTOR" || usuario?.rol === "ADMIN";
+  const esGestor = usuario?.rol === "PRODUCTOR";
 
   useEffect(() => {
     api<Datos>("/medicamentos").then(setDatos).catch((err) => setError(mensajeError(err)));

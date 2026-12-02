@@ -1,6 +1,6 @@
-export type Rol = "PLATAFORMA" | "ADMIN" | "PRODUCTOR" | "OPERARIO" | "VETERINARIO";
+export type Rol = "PLATAFORMA" | "PRODUCTOR" | "OPERARIO" | "VETERINARIO";
 
-export const ROLES_CLIENTE: Rol[] = ["ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO"];
+export const ROLES_CLIENTE: Rol[] = ["PRODUCTOR", "OPERARIO", "VETERINARIO"];
 export const ROLES_PERSONAL: Rol[] = ["PRODUCTOR", "OPERARIO", "VETERINARIO"];
 
 /** Avisa a la barra lateral que vuelva a contar alertas o solicitudes. */
@@ -56,7 +56,11 @@ export type EntregaAlimento = {
   id: number; fecha: string; fase: string; kg: number; costo_total: number | null; proveedor: string; guia: string; usuario: string;
 };
 
-export type Inventario = { activo: boolean; fases: string[]; resumen: InventarioResumen | null; entregas: EntregaAlimento[] };
+export type Inventario = {
+  activo: boolean; fases: string[]; resumen: InventarioResumen | null; entregas: EntregaAlimento[];
+  /** Alimento que sobró en el lote anterior del galpón y se puede pasar a este (sin costo). */
+  sobrante?: { lote_id: number; lote: string; kg: number; por_fase: { fase: string; kg: number }[] } | null;
+};
 
 export type Balanza = {
   fecha: string;
@@ -172,7 +176,8 @@ export type Resumen = {
   granjas: Granja[];
   galpones: Galpon[];
   lotes: Lote[];
-  umbral_mortalidad: number;
+  /** % de las aves vivas que, muertas en un día, disparan la alerta de salud. */
+  umbral_mortalidad_pct: number;
 };
 
 export type Alerta = {
@@ -188,6 +193,8 @@ export type Alerta = {
   notificacion_estado: string;
   notificacion_error: string;
   correo_estado: string;
+  /** Día al que corresponde (el del registro); puede ser anterior a creada_en si el registro llegó tarde. */
+  fecha_ref?: string;
   notificada_en: string | null;
 };
 
@@ -236,7 +243,9 @@ export type Panel = {
   temp_min: number;
   temp_max: number;
   alertas_abiertas: number;
+  /** Equivalente en aves del umbral para las aves vivas de hoy. */
   umbral_mortalidad: number;
+  umbral_mortalidad_pct: number;
   alimento_hoy: FaseAlimento | null;
   tratamientos_indicados: number;
   sensor: SensorEstado;
@@ -269,7 +278,8 @@ export type Panel = {
     mortalidad: number;
     alimento_kg: number;
     agua_l: number;
-    peso_muestra_g: number;
+    /** null = ese día no se pesó. */
+    peso_muestra_g: number | null;
     // Dictamen del veterinario sobre las bajas del día: NORMAL, VISITA o BROTE.
     revision: string | null;
   }[];
@@ -338,6 +348,8 @@ export type Tratamiento = {
   dias_restantes: number;
   estado: string;
   diagnostico: string;
+  /** Lo que escribió el veterinario al validarlo u observarlo. */
+  observacion_vet: string;
   /** Lo indicó el veterinario (receta); en estado INDICADO espera que el personal lo inicie. */
   indicado: boolean;
 };
@@ -465,7 +477,6 @@ export async function descargar(path: string, nombre: string) {
 
 export const ROL: Record<Rol, string> = {
   PLATAFORMA: "Propietario de la plataforma",
-  ADMIN: "Administrador",
   PRODUCTOR: "Productor",
   OPERARIO: "Operario",
   VETERINARIO: "Médico veterinario",

@@ -271,6 +271,8 @@ class Tratamiento(Base):
     aves_tratadas: Mapped[int | None] = mapped_column(Integer, nullable=True)
     estado: Mapped[str] = mapped_column(String(20), default="PENDIENTE")
     diagnostico: Mapped[str] = mapped_column(Text, default="")
+    # Lo que escribe el veterinario al validar u observar (antes se guardaba encima del diagnóstico).
+    observacion_vet: Mapped[str] = mapped_column(Text, default="")
     validado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), nullable=True)
     # Tratamiento indicado por el veterinario (estado INDICADO hasta que el personal lo inicia).
     indicado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), nullable=True)
@@ -318,6 +320,9 @@ class Alerta(Base):
     notificada_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # Correo: PENDIENTE · EN_ENVIO · ENVIADO · FALLIDO · NO_CONFIGURADO · SIN_DESTINATARIO
     correo_estado: Mapped[str] = mapped_column(String(20), default="PENDIENTE")
+    # Día al que corresponde la alerta (el del registro o la lectura). Puede ser anterior a creada_en si el registro
+    # llegó tarde (sin señal o anotado después). Las alertas "del día" se buscan por esta fecha.
+    fecha_ref: Mapped[date | None] = mapped_column(Date, nullable=True, index=True, default=date.today)
     correo_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     lote: Mapped[Lote] = relationship(back_populates="alertas")
 

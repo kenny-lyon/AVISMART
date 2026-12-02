@@ -37,10 +37,10 @@ class UsuariosApiTest(unittest.TestCase):
         db.add(
             Usuario(
                 organizacion_id=organizacion.id,
-                nombre="Administrador",
+                nombre="Productor",  # el productor administra las cuentas del cliente
                 email="admin@prueba.local",
                 password_hash=hash_password("administrador123"),
-                rol="ADMIN",
+                rol="PRODUCTOR",
                 activo=1,
                 debe_cambiar_clave=0,
             )
@@ -112,7 +112,7 @@ class UsuariosApiTest(unittest.TestCase):
     def test_no_permite_correo_duplicado_ni_desactivar_admin_actual(self):
         duplicado = self.client.post(
             "/api/usuarios",
-            json={"nombre": "Administrador Dos", "email": "ADMIN@PRUEBA.LOCAL", "rol": "ADMIN"},
+            json={"nombre": "Operario Dos", "email": "ADMIN@PRUEBA.LOCAL", "rol": "OPERARIO"},
             headers=self.admin_headers,
         )
         self.assertEqual(duplicado.status_code, 400)
@@ -124,7 +124,8 @@ class UsuariosApiTest(unittest.TestCase):
             json={"activo": False},
             headers=self.admin_headers,
         )
-        self.assertEqual(baja.status_code, 400)
+        # El productor solo gestiona a su personal (operarios y veterinarios): su propia cuenta queda fuera.
+        self.assertEqual(baja.status_code, 403)
 
 
 if __name__ == "__main__":

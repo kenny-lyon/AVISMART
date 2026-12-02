@@ -24,7 +24,7 @@ from .notifications import notificar_alertas
 from .security import require
 
 router = APIRouter()
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
 veterinario = require("VETERINARIO")
 
 TIPOS = {"SEROLOGIA": "Serología", "BACTERIOLOGIA": "Bacteriología", "PCR": "PCR", "PARASITOLOGIA": "Parasitología",

@@ -138,7 +138,8 @@ export function ZonaEvidencia({ seccion, ayuda, obligatoria = false, archivos, r
     <div className="campo ancho evid-campo">
       <span className="campo-label con-info">
         <span>{TITULOS[seccion]}</span>
-        {(ayuda || obligatoria) && <Ayuda titulo={obligatoria ? `${TITULOS[seccion]} · obligatoria` : TITULOS[seccion]} nota>{ayuda || "Debe quedar al menos una."}</Ayuda>}
+        {/* «*» solo si es obligatoria (la guía); las fotos del registro del día son opcionales y llevan el «?» de ayuda. */}
+        {(ayuda || obligatoria) && <Ayuda titulo={obligatoria ? `${TITULOS[seccion]} · obligatoria` : `${TITULOS[seccion]} · opcional`} nota={obligatoria}>{ayuda || "Debe quedar al menos una."}</Ayuda>}
       </span>
       {archivos.length > 0 && (
         <div className="evid-lista">

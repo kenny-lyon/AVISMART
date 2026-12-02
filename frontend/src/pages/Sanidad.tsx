@@ -45,7 +45,8 @@ export default function Sanidad() {
   const [trat, setTrat] = useState(TRAT_VACIO);
   const [catalogo, setCatalogo] = useState<{ vacunas: VacunaCatalogo[]; medicamentos: Medicamento[] }>({ vacunas: [], medicamentos: [] });
   const [nuevaVac, setNuevaVac] = useState(false);
-  const [vac, setVac] = useState({ nombre: "", fecha: hoyLocal() });
+  // aplicada: el personal registra una vacuna que ya se dio sin estar programada (solo falta la conformidad).
+  const [vac, setVac] = useState({ nombre: "", fecha: hoyLocal(), aplicada: false, nota: "" });
   const [revision, setRevision] = useState<Revision | null>(null);
   const [aplicando, setAplicando] = useState<Vacuna | null>(null);
   const [aplicacion, setAplicacion] = useState({ fecha: hoyLocal(), nota: "" });
@@ -100,7 +101,7 @@ export default function Sanidad() {
     const v = catalogo.vacunas.find((x) => x.nombre === nombre);
     // Propone la fecha según la edad recomendada; si ya pasó, deja hoy.
     const sugerida = v && lote ? diaDelLote(lote.fecha_ingreso, v.dia) : hoyLocal();
-    setVac({ nombre, fecha: sugerida < hoyLocal() ? hoyLocal() : sugerida });
+    setVac((v) => ({ ...v, nombre, fecha: v.aplicada ? v.fecha : sugerida < hoyLocal() ? hoyLocal() : sugerida }));
   }
 
   async function cargar() {
@@ -170,7 +171,7 @@ export default function Sanidad() {
             dias_tratamiento: Number(trat.dias),
             dias_carencia: Number(trat.carencia),
             aves_tratadas: trat.aves.trim() ? Number(trat.aves) : null,
-            ...(esVet ? { diagnostico: trat.diagnostico } : {}),
+            diagnostico: trat.diagnostico,
           }),
         }),
       esVet
@@ -185,11 +186,18 @@ export default function Sanidad() {
 
   function guardarVacuna() {
     return enviar(
-      () => api(`/lotes/${loteId}/sanidad`, { method: "POST", body: JSON.stringify({ nombre: vac.nombre, fecha_programada: vac.fecha }) }),
-      esVet ? "Vacuna programada. El personal ya puede registrar la aplicación." : "Vacuna propuesta. Falta que el veterinario apruebe la fecha.",
+      () => api(`/lotes/${loteId}/sanidad`, {
+        method: "POST",
+        body: JSON.stringify({ nombre: vac.nombre, fecha_programada: vac.fecha, ya_aplicada: !esVet && vac.aplicada, nota: vac.nota }),
+      }),
+      esVet
+        ? "Vacuna programada. El personal ya puede registrar la aplicación."
+        : vac.aplicada
+          ? "Aplicación registrada. Queda pendiente la conformidad del veterinario."
+          : "Vacuna propuesta. Falta que el veterinario apruebe la fecha.",
       () => {
         setNuevaVac(false);
-        setVac({ nombre: "", fecha: hoyLocal() });
+        setVac({ nombre: "", fecha: hoyLocal(), aplicada: false, nota: "" });
       },
     );
   }
@@ -456,21 +464,23 @@ export default function Sanidad() {
             </Campo>
           </Seccion>
         )}
-        {esVet && (
-          <Seccion titulo="Diagnóstico">
-            <Campo label="Motivo de la indicación" ancho ayuda="Lo verán el productor y el operario junto con la receta.">
-              <textarea
-                rows={3}
-                minLength={5}
-                maxLength={500}
-                required
-                value={trat.diagnostico}
-                onChange={(e) => setTrat({ ...trat, diagnostico: e.target.value })}
-                placeholder="Ej. Colibacilosis: mortalidad alta y lesiones en la necropsia"
-              />
-            </Campo>
-          </Seccion>
-        )}
+        <Seccion titulo={esVet ? "Diagnóstico" : "Motivo"}>
+          <Campo
+            label={esVet ? "Motivo de la indicación" : "¿Por qué se aplicó? (opcional)"}
+            ancho
+            ayuda={esVet ? "Lo verán el productor y el operario junto con la receta." : "Ayuda al veterinario a revisarlo y queda en el informe sanitario."}
+          >
+            <textarea
+              rows={esVet ? 3 : 2}
+              minLength={esVet ? 5 : undefined}
+              maxLength={500}
+              required={esVet}
+              value={trat.diagnostico}
+              onChange={(e) => setTrat({ ...trat, diagnostico: e.target.value })}
+              placeholder={esVet ? "Ej. Colibacilosis: mortalidad alta y lesiones en la necropsia" : "Ej. Heces húmedas y aves decaídas en un sector"}
+            />
+          </Campo>
+        </Seccion>
         <Seccion titulo="Medicamento">
           <Campo label="Nombre" ancho ayuda={producto ? `Uso: ${producto.uso}.` : "Elige el producto aplicado."}>
             <select value={trat.medicamento} onChange={(e) => elegirMedicamento(e.target.value)} required>
@@ -519,13 +529,21 @@ export default function Sanidad() {
         titulo="Programar vacuna"
         descripcion={esVet
           ? "Queda programada y aprobada. El productor o el operario registran la aplicación."
-          : "Propón la fecha. El veterinario la aprueba y después se registra la aplicación."}
+          : vac.aplicada
+            ? "Registra una vacuna que ya se dio. El veterinario solo tiene que dar su conformidad."
+            : "Propón la fecha. El veterinario la aprueba y después se registra la aplicación."}
         onCerrar={() => setNuevaVac(false)}
         onGuardar={guardarVacuna}
         guardando={guardando}
-        textoGuardar="Programar vacuna"
+        textoGuardar={!esVet && vac.aplicada ? "Registrar aplicación" : "Programar vacuna"}
         error={error}
       >
+        {!esVet && (
+          <label className="correo-interruptor">
+            <input type="checkbox" checked={vac.aplicada} onChange={(e) => setVac({ ...vac, aplicada: e.target.checked, fecha: hoyLocal() })} />
+            <span>Ya se aplicó en el galpón (no estaba programada)</span>
+          </label>
+        )}
         <Seccion titulo="Vacuna">
           <Campo
             label="Nombre"
@@ -539,9 +557,20 @@ export default function Sanidad() {
               ))}
             </select>
           </Campo>
-          <Campo label="Fecha programada" ancho ayuda={vacunaElegida ? "Propuesta según la edad del lote; puedes cambiarla." : undefined}>
-            <input type="date" min={lote?.fecha_ingreso} max={lote ? finCampana(lote.fecha_ingreso) : undefined} value={vac.fecha} onChange={(e) => setVac({ ...vac, fecha: e.target.value })} required />
-          </Campo>
+          {!esVet && vac.aplicada ? (
+            <>
+              <Campo label="Fecha en que se aplicó" ancho>
+                <input type="date" min={lote?.fecha_ingreso} max={hoyLocal()} value={vac.fecha} onChange={(e) => setVac({ ...vac, fecha: e.target.value })} required />
+              </Campo>
+              <Campo label="Nota" ancho ayuda="Opcional: lote del frasco, aves vacunadas, quién la aplicó.">
+                <textarea rows={2} maxLength={300} value={vac.nota} onChange={(e) => setVac({ ...vac, nota: e.target.value })} />
+              </Campo>
+            </>
+          ) : (
+            <Campo label="Fecha programada" ancho ayuda={vacunaElegida ? "Propuesta según la edad del lote; puedes cambiarla." : undefined}>
+              <input type="date" min={lote?.fecha_ingreso} max={lote ? finCampana(lote.fecha_ingreso) : undefined} value={vac.fecha} onChange={(e) => setVac({ ...vac, fecha: e.target.value })} required />
+            </Campo>
+          )}
         </Seccion>
       </DrawerForm>
 
@@ -617,7 +646,8 @@ export default function Sanidad() {
             <dt>Aves</dt><dd>{revision.item.aves_tratadas ? num(revision.item.aves_tratadas) : "Todo el lote"}</dd>
             <dt>Aplicación</dt><dd>{fecha(revision.item.fecha_inicio)} al {fecha(revision.item.ultima_dosis)} ({revision.item.dias_tratamiento} días)</dd>
             <dt>Carencia</dt><dd>{revision.item.dias_carencia} días · libre para faena desde el {fecha(revision.item.libre_faena)}</dd>
-            {revision.item.diagnostico && (<><dt>Diagnóstico</dt><dd>{revision.item.diagnostico}</dd></>)}
+            {revision.item.diagnostico && (<><dt>{revision.item.indicado ? "Diagnóstico" : "Motivo"}</dt><dd>{revision.item.diagnostico}</dd></>)}
+            {revision.item.observacion_vet && (<><dt>Observación del veterinario</dt><dd>{revision.item.observacion_vet}</dd></>)}
           </dl>
         )}
         {revision?.tipo === "vacuna" && (

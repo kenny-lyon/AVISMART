@@ -9,7 +9,9 @@ type Campana = {
   costo_kg: number | null; margen_ave: number | null; rendimiento_canal_pct: number | null; ti100: number;
 };
 type Grupo = { grupo: string; campanas: number; margen_total: number } & Record<Metrica, number | null>;
-type Datos = { campanas: Campana[]; por_galpon: Grupo[]; por_linea: Grupo[]; mejor_es_mayor: Record<Metrica, boolean> };
+/** economia = false para el veterinario: ve lo productivo y sanitario, sin costos ni márgenes. */
+type Datos = { campanas: Campana[]; por_galpon: Grupo[]; por_linea: Grupo[]; mejor_es_mayor: Record<Metrica, boolean>; economia: boolean };
+const ECONOMICAS: Metrica[] = ["margen_ave", "costo_kg"];
 type Metrica = "margen_ave" | "epef" | "fcr" | "mortalidad_pct" | "peso_venta_g" | "costo_kg" | "uniformidad_pct" | "rendimiento_canal_pct" | "ti100";
 
 const METRICAS: { id: Metrica; label: string; formato: (v: number) => string; ayuda: string }[] = [
@@ -30,7 +32,7 @@ function nombre(c: Campana) {
 export default function Comparativo() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState("");
-  const [metrica, setMetrica] = useState<Metrica>("margen_ave");
+  const [metricaElegida, setMetrica] = useState<Metrica>("margen_ave");
   const [agrupar, setAgrupar] = useState<"por_galpon" | "por_linea">("por_galpon");
 
   useEffect(() => {
@@ -38,7 +40,10 @@ export default function Comparativo() {
   }, []);
 
   if (!datos) return <p className="muted">{error || "Cargando campañas…"}</p>;
-  const m = METRICAS.find((x) => x.id === metrica)!;
+  const eco = datos.economia !== false;
+  const metricas = eco ? METRICAS : METRICAS.filter((x) => !ECONOMICAS.includes(x.id));
+  const metrica = metricas.some((x) => x.id === metricaElegida) ? metricaElegida : "epef";
+  const m = metricas.find((x) => x.id === metrica)!;
   const mayorEsMejor = datos.mejor_es_mayor[metrica];
   const conValor = datos.campanas.filter((c) => c[metrica] != null);
   const valores = conValor.map((c) => c[metrica] as number);
@@ -61,7 +66,7 @@ export default function Comparativo() {
             titulo={<>{m.label} por campaña <Ayuda titulo={m.label}>{m.ayuda}</Ayuda></>}
             descripcion={`${mayorEsMejor ? "Más es mejor" : "Menos es mejor"} · ${conValor.length} campaña(s) con dato`}
           >
-            <Tabs items={METRICAS.map((x) => ({ id: x.id, label: x.label }))} valor={metrica} onCambio={(id) => setMetrica(id as Metrica)} />
+            <Tabs items={metricas.map((x) => ({ id: x.id, label: x.label }))} valor={metrica} onCambio={(id) => setMetrica(id as Metrica)} />
             {conValor.length === 0 ? (
               <p className="muted" style={{ margin: "16px 0 0" }}>Ninguna campaña tiene este dato todavía: se obtiene al cerrar el lote.</p>
             ) : (
@@ -91,8 +96,9 @@ export default function Comparativo() {
                 <thead>
                   <tr>
                     <th style={{ minWidth: 230 }}>Campaña</th><th>Estado</th><th className="num">Días</th><th className="num">Mortalidad</th><th className="num">FCR</th>
-                    <th className="num">EPEF</th><th className="num">Peso (g)</th><th className="num">Uniformidad</th><th className="num">Costo/kg</th>
-                    <th className="num">Margen</th><th className="num">Margen/ave</th><th className="num">Canal</th><th className="num">Antibióticos</th>
+                    <th className="num">EPEF</th><th className="num">Peso (g)</th><th className="num">Uniformidad</th>
+                    {eco && <><th className="num">Costo/kg</th><th className="num">Margen</th><th className="num">Margen/ave</th></>}
+                    <th className="num">Canal</th><th className="num">Antibióticos</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -106,11 +112,15 @@ export default function Comparativo() {
                       <td className="num">{celda(c.epef, (v) => num(v, 0))}</td>
                       <td className="num">{num(c.peso_venta_g)}</td>
                       <td className="num">{celda(c.uniformidad_pct, (v) => `${num(v)} %`)}</td>
-                      <td className="num">{celda(c.costo_kg, (v) => num(v, 2))}</td>
-                      <td className="num">
-                        {c.margen == null ? <span className="muted">—</span> : c.margen < 0 ? <b style={{ color: "var(--riesgo)" }}>{num(c.margen, 0)}</b> : num(c.margen, 0)}
-                      </td>
-                      <td className="num">{celda(c.margen_ave, (v) => num(v, 2))}</td>
+                      {eco && (
+                        <>
+                          <td className="num">{celda(c.costo_kg, (v) => num(v, 2))}</td>
+                          <td className="num">
+                            {c.margen == null ? <span className="muted">—</span> : c.margen < 0 ? <b style={{ color: "var(--riesgo)" }}>{num(c.margen, 0)}</b> : num(c.margen, 0)}
+                          </td>
+                          <td className="num">{celda(c.margen_ave, (v) => num(v, 2))}</td>
+                        </>
+                      )}
                       <td className="num">{celda(c.rendimiento_canal_pct, (v) => `${num(v, 1)} %`)}</td>
                       <td className="num">{num(c.ti100, 2)} %</td>
                     </tr>
@@ -122,7 +132,7 @@ export default function Comparativo() {
 
           <Panel
             titulo="Promedios"
-            descripcion="Promedio de las campañas cerradas de cada grupo. Montos en soles."
+            descripcion={eco ? "Promedio de las campañas cerradas de cada grupo. Montos en soles." : "Promedio de las campañas cerradas de cada grupo."}
             acciones={<Tabs items={[{ id: "por_galpon", label: "Por galpón" }, { id: "por_linea", label: "Por línea" }]} valor={agrupar} onCambio={(id) => setAgrupar(id as typeof agrupar)} />}
             sinPadding
           >
@@ -134,8 +144,8 @@ export default function Comparativo() {
                   <thead>
                     <tr>
                       <th>{agrupar === "por_galpon" ? "Galpón" : "Línea"}</th><th className="num">Campañas</th><th className="num">Mortalidad</th>
-                      <th className="num">FCR</th><th className="num">EPEF</th><th className="num">Peso (g)</th><th className="num">Costo/kg</th>
-                      <th className="num">Margen/ave</th><th className="num">Margen total</th>
+                      <th className="num">FCR</th><th className="num">EPEF</th><th className="num">Peso (g)</th>
+                      {eco ? <><th className="num">Costo/kg</th><th className="num">Margen/ave</th><th className="num">Margen total</th></> : <th className="num">Antibióticos</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -147,9 +157,15 @@ export default function Comparativo() {
                         <td className="num">{celda(g.fcr, (v) => num(v, 2))}</td>
                         <td className="num">{celda(g.epef, (v) => num(v, 0))}</td>
                         <td className="num">{celda(g.peso_venta_g, (v) => num(v))}</td>
-                        <td className="num">{celda(g.costo_kg, (v) => num(v, 2))}</td>
-                        <td className="num">{celda(g.margen_ave, (v) => num(v, 2))}</td>
-                        <td className="num">{num(g.margen_total, 0)}</td>
+                        {eco ? (
+                          <>
+                            <td className="num">{celda(g.costo_kg, (v) => num(v, 2))}</td>
+                            <td className="num">{celda(g.margen_ave, (v) => num(v, 2))}</td>
+                            <td className="num">{num(g.margen_total, 0)}</td>
+                          </>
+                        ) : (
+                          <td className="num">{celda(g.ti100, (v) => `${num(v, 2)} %`)}</td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

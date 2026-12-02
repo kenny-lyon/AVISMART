@@ -26,7 +26,7 @@ class BandejaTest(unittest.TestCase):
         datos = self.bandeja().json()
         lote = datos["lotes"][0]
         p = lote["pendientes"]
-        self.assertEqual((p["bajas"], p["bajas_prioritarias"]), (2, 1), "dos días con bajas, uno sobre el umbral")
+        self.assertEqual((p["bajas"], p["bajas_prioritarias"]), (1, 1), "dos días con bajas: solo el que supera el umbral exige dictamen")
         self.assertEqual(p["vacunas_por_aprobar"], 1, "la fecha que propuso el productor")
         self.assertEqual(p["oximetria"], 1, "día 20 sin ninguna medición")
         self.assertGreaterEqual(p["alertas_salud"], 1, "la mortalidad de 25 aves abrió una alerta de salud")
@@ -39,7 +39,7 @@ class BandejaTest(unittest.TestCase):
                              json={"dictamen": "VISITA", "causa": "Síndrome ascítico (mal de altura)", "fecha_visita": manana})
         self.assertEqual(r.status_code, 200, r.text)
         datos = self.bandeja().json()
-        self.assertEqual(datos["lotes"][0]["pendientes"]["bajas"], 1)
+        self.assertEqual(datos["lotes"][0]["pendientes"]["bajas"], 0)
         self.assertEqual([v["fecha"] for v in datos["visitas"]], [manana])
 
 

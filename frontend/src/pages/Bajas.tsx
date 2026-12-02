@@ -23,10 +23,11 @@ type DiaBajas = {
   mortalidad: number;
   porcentaje: number;
   prioridad: boolean;
+  umbral_aves: number;
   fotos: Adjunto[];
   revision: Revision | null;
 };
-type Bajas = { umbral: number; activo: boolean; pendientes: number; dias: DiaBajas[] };
+type Bajas = { umbral_pct: number; activo: boolean; pendientes: number; normales_sin_revisar: number; dias: DiaBajas[] };
 type Catalogo = { dictamenes: Record<string, string>; causas: string[]; dias_visita: number };
 
 const AYUDA_DICTAMEN: Record<string, string> = {
@@ -110,8 +111,22 @@ export default function Bajas() {
     }
   }
 
+  async function darPorNormales() {
+    if (!loteId || !datos) return;
+    if (!window.confirm(`Se registrará «Mortalidad normal» en los ${datos.normales_sin_revisar} día(s) sin dictamen que no superan el umbral (${num(datos.umbral_pct, 2)} % de las aves vivas). ¿Continuar?`)) return;
+    try {
+      const r = await api<{ revisados: number }>(`/lotes/${loteId}/bajas/normales`, { method: "POST" });
+      await cargar();
+      avisar(`${r.revisados} día(s) quedaron revisados como mortalidad normal.`);
+    } catch (err) {
+      avisar(mensajeError(err), "riesgo");
+    }
+  }
+
   if (!datos) return <p className="muted">Cargando…</p>;
-  const visibles = datos.dias.filter((d) => (filtro === "PENDIENTES" ? !d.revision : filtro === "REVISADOS" ? !!d.revision : true));
+  // Por revisar: solo los días sobre el umbral. Los normales sin dictamen se ven en Todos y se cierran en conjunto.
+  const visibles = datos.dias.filter((d) => (filtro === "PENDIENTES" ? !d.revision && d.prioridad : filtro === "REVISADOS" ? !!d.revision : true));
+  const revisados = datos.dias.filter((d) => d.revision).length;
   const puedeEvaluar = esVet && datos.activo;
 
   return (
@@ -120,10 +135,19 @@ export default function Bajas() {
         titulo="Revisión de bajas"
         descripcion={
           esVet
-            ? "Cada día con bajas queda por revisar. Mira las fotos del personal y deja tu dictamen: mortalidad normal, visita al galpón o posible brote."
+            ? `Los días que superan el umbral (${num(datos.umbral_pct, 2)} % de las aves vivas) esperan tu dictamen: mortalidad normal, visita al galpón o posible brote. Los demás puedes darlos por normales de una vez.`
             : "Días con bajas del lote y el dictamen del médico veterinario sobre su causa."
         }
       />
+      {datos.normales_sin_revisar > 0 && datos.activo && (
+        <div className="aviso info pendientes-fila" style={{ marginBottom: 16 }}>
+          <span>
+            <b>{datos.normales_sin_revisar} día(s) con bajas bajo el umbral</b> sin dictamen.
+            {esVet ? " Revísalos en Todos si quieres, o dalos por normales de una vez." : " El veterinario puede darlos por normales."}
+          </span>
+          {esVet && <button className="btn small" type="button" onClick={darPorNormales}>Dar por normales</button>}
+        </div>
+      )}
       <Panel sinPadding>
         <div className="panel-body" style={{ paddingBottom: 0 }}>
           <Tabs
@@ -131,7 +155,7 @@ export default function Bajas() {
             onCambio={setFiltro}
             items={[
               { id: "PENDIENTES", label: "Por revisar", cantidad: datos.pendientes },
-              { id: "REVISADOS", label: "Revisados", cantidad: datos.dias.length - datos.pendientes },
+              { id: "REVISADOS", label: "Revisados", cantidad: revisados },
               { id: "TODOS", label: "Todos", cantidad: datos.dias.length },
             ]}
           />
@@ -140,8 +164,8 @@ export default function Bajas() {
           {visibles.length === 0 ? (
             <Vacio
               icono="ave"
-              titulo={filtro === "PENDIENTES" ? "No hay bajas por revisar" : "No hay días en esta lista"}
-              texto={filtro === "PENDIENTES" ? "Cuando el personal registre un día con bajas, aparecerá aquí con sus fotos." : undefined}
+              titulo={filtro === "PENDIENTES" ? "No hay bajas sobre el umbral por revisar" : "No hay días en esta lista"}
+              texto={filtro === "PENDIENTES" ? `Cuando las bajas de un día superen el ${num(datos.umbral_pct, 2)} % de las aves vivas, aparecerá aquí con sus fotos.` : undefined}
             />
           ) : (
             visibles.map((d) => (
@@ -151,7 +175,7 @@ export default function Bajas() {
                     <h3>{fecha(d.fecha)} · día {d.dia}</h3>
                     <p>
                       <b>{num(d.mortalidad)} {d.mortalidad === 1 ? "baja" : "bajas"}</b> · {num(d.porcentaje, 2)} % de las aves
-                      {d.prioridad && <span className="chip-riesgo">Supera el umbral de {datos.umbral}</span>}
+                      {d.prioridad && <span className="chip-riesgo">Supera el umbral ({d.umbral_aves} aves)</span>}
                     </p>
                   </div>
                   {d.revision ? (
@@ -159,7 +183,7 @@ export default function Bajas() {
                   ) : puedeEvaluar ? (
                     <button className="btn primario small" type="button" onClick={() => abrir(d)}>Evaluar</button>
                   ) : (
-                    <span className="dictamen pendiente">Por revisar</span>
+                    <span className="dictamen pendiente">{d.prioridad ? "Por revisar" : "Sin dictamen"}</span>
                   )}
                 </header>
                 {d.fotos.length > 0 ? (

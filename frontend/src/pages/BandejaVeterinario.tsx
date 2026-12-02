@@ -14,7 +14,7 @@ type LoteBandeja = {
   pendientes: Pendientes; total: number;
 };
 type Datos = {
-  umbral: number; total: number; lotes: LoteBandeja[]; medicamentos: { vencidos: number; por_vencer: number };
+  umbral_pct: number; total: number; lotes: LoteBandeja[]; medicamentos: { vencidos: number; por_vencer: number };
   visitas: { id: number; lote_id: number; galpon: string; fecha: string; vencida: boolean; motivo: string; detalle: string }[];
 };
 
@@ -22,7 +22,7 @@ type Datos = {
 function tareas(l: LoteBandeja) {
   const p = l.pendientes;
   return [
-    p.bajas > 0 && { texto: `${p.bajas} día(s) con bajas sin dictamen${p.bajas_prioritarias ? ` · ${p.bajas_prioritarias} sobre el umbral` : ""}`, ruta: "/bajas", urgente: p.bajas_prioritarias > 0, icono: "ave" as const },
+    p.bajas > 0 && { texto: `${p.bajas} día(s) con bajas sobre el umbral sin dictamen`, ruta: "/bajas", urgente: true, icono: "ave" as const },
     p.alertas_salud > 0 && { texto: `${p.alertas_salud} alerta(s) de salud abiertas`, ruta: "/alertas", urgente: true, icono: "alertas" as const },
     p.tratamientos_por_validar > 0 && { texto: `${p.tratamientos_por_validar} tratamiento(s) aplicados por validar`, ruta: "/sanidad?pestana=tratamientos", urgente: false, icono: "sanidad" as const },
     p.vacunas_por_aprobar > 0 && { texto: `${p.vacunas_por_aprobar} fecha(s) de vacuna por aprobar`, ruta: "/sanidad?pestana=vacunas", urgente: false, icono: "sanidad" as const },
@@ -55,7 +55,7 @@ export default function BandejaVeterinario() {
       <PageHeader
         titulo="Mi bandeja"
         descripcion={datos.total
-          ? `${datos.total} pendiente(s) en ${datos.lotes.filter((l) => l.total).length} lote(s). Primero los lotes con bajas sobre el umbral (${datos.umbral} aves al día).`
+          ? `${datos.total} pendiente(s) en ${datos.lotes.filter((l) => l.total).length} lote(s). Primero los lotes con bajas sobre el umbral (${num(datos.umbral_pct, 2)} % de las aves vivas en un día).`
           : "No tienes pendientes en los lotes activos."}
       />
 

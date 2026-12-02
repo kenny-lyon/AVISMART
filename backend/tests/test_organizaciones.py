@@ -83,8 +83,10 @@ class OrganizacionesTest(unittest.TestCase):
         return {"Authorization": f"Bearer {r.json()['token']}"}
 
     def test_un_cliente_no_ve_ni_modifica_datos_de_otro(self):
-        a = self.entrar("admin@a.pe")
         prod_a = self.entrar("productor@a.pe")
+        a = prod_a  # el productor es el administrador del cliente
+        # El rol heredado ADMIN ya no tiene permisos (en una base real esas cuentas quedan desactivadas).
+        self.assertEqual(self.client.get("/api/resumen", headers=self.entrar("admin@a.pe")).status_code, 403)
         vet_a = self.entrar("veterinario@a.pe")
         b = self.ids["b"]
 
@@ -113,16 +115,17 @@ class OrganizacionesTest(unittest.TestCase):
         self.assertEqual(self.client.patch(f"/api/usuarios/{b['usuario']}/estado", json={"activo": False}, headers=a).status_code, 404)
 
     def test_umbral_de_mortalidad_es_por_organizacion(self):
-        a = self.entrar("admin@a.pe")
-        b = self.entrar("admin@b.pe")
-        self.assertEqual(self.client.put("/api/umbral", json={"mortalidad_diaria": 5}, headers=a).status_code, 200)
-        self.assertEqual(self.client.get("/api/resumen", headers=a).json()["umbral_mortalidad"], 5)
-        self.assertEqual(self.client.get("/api/resumen", headers=b).json()["umbral_mortalidad"], 20)
+        a = self.entrar("veterinario@a.pe")
+        b = self.entrar("veterinario@b.pe")
+        self.assertEqual(self.client.put("/api/umbral", json={"mortalidad_pct": 0.25}, headers=a).status_code, 200)
+        self.assertEqual(self.client.get("/api/resumen", headers=a).json()["umbral_mortalidad_pct"], 0.25)
+        self.assertEqual(self.client.get("/api/resumen", headers=b).json()["umbral_mortalidad_pct"], 0.4)
+        self.assertEqual(self.client.put("/api/umbral", json={"mortalidad_pct": 9}, headers=a).status_code, 422, "máximo 5 %")
 
     def test_plataforma_convierte_solicitud_en_cliente(self):
         dueno = self.entrar("duenio@avismart.pe")
         self.assertEqual(self.client.get("/api/resumen", headers=dueno).status_code, 403)
-        self.assertEqual(self.client.get("/api/plataforma/solicitudes", headers=self.entrar("admin@a.pe")).status_code, 403)
+        self.assertEqual(self.client.get("/api/plataforma/solicitudes", headers=self.entrar("productor@a.pe")).status_code, 403)
 
         db = self.Session()
         solicitud = SolicitudContacto(nombre="Ana Quispe", email="ana@granjanueva.pe", empresa="Granja Nueva", pais="Perú", motivo="COMERCIAL", mensaje="Quiero usar AviSmart", estado="NUEVA", creada_en=datetime.now())
@@ -210,9 +213,9 @@ class OrganizacionesTest(unittest.TestCase):
         self.assertEqual(self.client.get(f"/api/plataforma/organizaciones/{org}/usuarios", headers=self.entrar("productor@a.pe")).status_code, 403)
 
     def test_umbral_lo_ajusta_el_veterinario(self):
-        self.assertEqual(self.client.put("/api/umbral", json={"mortalidad_diaria": 9}, headers=self.entrar("veterinario@a.pe")).status_code, 200)
-        self.assertEqual(self.client.put("/api/umbral", json={"mortalidad_diaria": 3}, headers=self.entrar("productor@a.pe")).status_code, 403)
-        self.assertEqual(self.client.get("/api/resumen", headers=self.entrar("productor@a.pe")).json()["umbral_mortalidad"], 9)
+        self.assertEqual(self.client.put("/api/umbral", json={"mortalidad_pct": 0.5}, headers=self.entrar("veterinario@a.pe")).status_code, 200)
+        self.assertEqual(self.client.put("/api/umbral", json={"mortalidad_pct": 0.3}, headers=self.entrar("productor@a.pe")).status_code, 403)
+        self.assertEqual(self.client.get("/api/resumen", headers=self.entrar("productor@a.pe")).json()["umbral_mortalidad_pct"], 0.5)
 
 
     def test_sanidad_solo_acepta_el_catalogo(self):

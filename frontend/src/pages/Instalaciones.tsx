@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, num, type Galpon, type Granja } from "../api";
 import { Campo, DrawerForm, Icon, PageHeader, Panel, Seccion, Vacio, mensajeError, useToast } from "../components/ui";
 import { useLote } from "../lote";
-import UbicacionGranja, { type Ubicacion } from "../components/UbicacionGranja";
+import type { Ubicacion } from "../components/UbicacionGranja";
 import { EstadoSensor, SensorGalpon } from "../components/SensorGalpon";
 import { LARGO_NOMBRE, sinCerosIzquierda, textoDe } from "../textos";
+
+// El mapa (Leaflet) pesa: se descarga solo al abrir el formulario de la granja avícola.
+const UbicacionGranja = lazy(() => import("../components/UbicacionGranja"));
 
 const SIN_UBICACION: Ubicacion = { departamento: "", provincia: "", distrito: "", latitud: null, longitud: null };
 
@@ -206,7 +209,9 @@ export default function Instalaciones() {
             </Campo>
           )}
           {esGranja ? (
-            <UbicacionGranja valor={ubicacion} onCambio={setUbicacion} />
+            <Suspense fallback={<p className="muted">Cargando mapa…</p>}>
+              <UbicacionGranja valor={ubicacion} onCambio={setUbicacion} />
+            </Suspense>
           ) : (
             <Campo label="Capacidad (aves)" ancho ayuda="Número máximo de pollitos que admite el galpón (hasta 100 000).">
               <input

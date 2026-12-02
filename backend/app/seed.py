@@ -31,7 +31,6 @@ def seed(db: Session) -> None:
     db.flush()
 
     cuentas = [
-        ("Administrador del sistema", "admin@avismart.local", "ADMIN"),
         ("Responsable de la granja", "productor@avismart.local", "PRODUCTOR"),
         ("Personal de galpón", "operario@avismart.local", "OPERARIO"),
         ("Servicio veterinario", "veterinario@avismart.local", "VETERINARIO"),

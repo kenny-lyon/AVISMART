@@ -26,9 +26,9 @@ from .notifications import notificar_alertas
 from .security import require
 
 router = APIRouter()
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
 veterinario = require("VETERINARIO")
-productor = require("ADMIN", "PRODUCTOR")
+productor = require("PRODUCTOR")
 
 MOTIVOS = {"RUTINA": "Visita de rutina", "SEGUIMIENTO": "Seguimiento de un problema", "BAJAS": "Por las bajas del día"}
 

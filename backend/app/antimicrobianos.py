@@ -25,7 +25,7 @@ from .models import Lote, MuestraLaboratorio, RegistroDiario, RevisionBajas, Tra
 from .security import require
 
 router = APIRouter()
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
 
 
 def _vivas(lote: Lote, registros: list[RegistroDiario], dia: date) -> int:
@@ -55,7 +55,7 @@ def uso(db: Session, lote: Lote) -> dict:
         filas.append({
             "id": t.id, "medicamento": t.medicamento, "grupo": info["grupo"], "ameg": info["ameg"], "ameg_nombre": catalogo.AMEG[info["ameg"]],
             "inicio": t.fecha_inicio.isoformat(), "dia": (t.fecha_inicio - lote.fecha_ingreso).days, "dias": t.dias_tratamiento,
-            "aves": aves, "todo_el_lote": t.aves_tratadas is None, "diagnostico": t.diagnostico, "estado": t.estado,
+            "aves": aves, "todo_el_lote": t.aves_tratadas is None, "diagnostico": t.diagnostico or "Sin motivo anotado", "estado": t.estado,
         })
     categorias = Counter(f["ameg"] for f in filas)
     return {

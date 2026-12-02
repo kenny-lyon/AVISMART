@@ -12,11 +12,11 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, evidencias
 from .db import get_db
-from .models import PlanVacunaCliente, ProtocoloTratamiento, Usuario, Vacunacion
+from .models import Lote, PlanVacunaCliente, ProtocoloTratamiento, Usuario, Vacunacion
 from .security import organizacion_de, require
 
 router = APIRouter()
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
 veterinario = require("VETERINARIO")
 
 DIA_MAXIMO = 60
@@ -133,9 +133,17 @@ def aplicar_plan(lote_id: int, db: Session = Depends(get_db), usuario: Usuario =
     lote = evidencias._lote_del_usuario(db, lote_id, usuario)
     if lote.estado != "ACTIVO":
         raise HTTPException(status_code=400, detail="El lote ya está cerrado")
-    plan = db.query(PlanVacunaCliente).filter(PlanVacunaCliente.organizacion_id == organizacion_de(usuario)).order_by(PlanVacunaCliente.dia).all()
-    if not plan:
+    if not db.query(PlanVacunaCliente).filter(PlanVacunaCliente.organizacion_id == organizacion_de(usuario)).count():
         raise HTTPException(status_code=400, detail="Primero define el plan de vacunación en Protocolos")
+    creadas, omitidas = programar_plan(db, lote, organizacion_de(usuario), usuario.id)
+    db.commit()
+    return {"creadas": creadas, "omitidas": omitidas}
+
+
+def programar_plan(db: Session, lote: Lote, organizacion_id: int, aprobada_por: int | None) -> tuple[list, list]:
+    """Programa (aprobadas) las vacunas del plan del cliente que falten en el lote. No hace commit.
+    Se usa al abrir el lote (el plan ya lo definió el veterinario) y desde «Aplicar plan de vacunas»."""
+    plan = db.query(PlanVacunaCliente).filter(PlanVacunaCliente.organizacion_id == organizacion_id).order_by(PlanVacunaCliente.dia).all()
     existentes = {v.nombre for v in db.query(Vacunacion).filter(Vacunacion.lote_id == lote.id)}
     hoy = date.today()
     creadas, omitidas = [], []
@@ -148,7 +156,6 @@ def aplicar_plan(lote_id: int, db: Session = Depends(get_db), usuario: Usuario =
         else:
             db.add(Vacunacion(lote_id=lote.id, nombre=item.vacuna, fecha_programada=fecha, estado="PROGRAMADA",
                               observacion=f"Plan de vacunación del cliente.{' ' + item.nota if item.nota else ''}",
-                              aprobada_por=usuario.id, validado_por=None))
+                              aprobada_por=aprobada_por, validado_por=None))
             creadas.append({"vacuna": item.vacuna, "fecha": fecha.isoformat()})
-    db.commit()
-    return {"creadas": creadas, "omitidas": omitidas}
+    return creadas, omitidas

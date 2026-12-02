@@ -18,9 +18,9 @@ from .models import Galpon, Granja, IngresoMedicamento, Lote, SalidaMedicamento,
 from .security import organizacion_de, require
 
 router = APIRouter()
-cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
-almacen = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
-gestor = require("ADMIN", "PRODUCTOR")
+cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
+almacen = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
+gestor = require("PRODUCTOR")
 
 DIAS_AVISO = 30
 UNIDADES = ("frascos", "L", "mL", "kg", "g", "sobres", "dosis")

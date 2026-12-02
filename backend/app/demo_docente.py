@@ -59,7 +59,7 @@ from .pesaje import estadisticas
 from .security import establecer_clave, verify_password
 
 CLAVE_DEMO = "avismart123"
-CUENTAS_DEMO = ("productor@avismart.local", "operario@avismart.local", "veterinario@avismart.local", "admin@avismart.local")
+CUENTAS_DEMO = ("productor@avismart.local", "operario@avismart.local", "veterinario@avismart.local")
 # Consumo diario de alimento por ave (g): referencia de las guías + 12 % por la altura (sierra).
 CONSUMO = [(1, 13), (7, 35), (14, 67), (21, 106), (28, 146), (35, 181), (42, 206), (49, 222)]
 

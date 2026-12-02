@@ -44,12 +44,12 @@ FIRMAS = {
 }
 EXTENSION = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf"}
 
-personal_cliente = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
-gestor_lote = require("ADMIN", "PRODUCTOR")
+personal_cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
+gestor_lote = require("PRODUCTOR")
 # El operario también registra el día y puede adjuntar sus evidencias.
-quien_registra = require("ADMIN", "PRODUCTOR", "OPERARIO")
+quien_registra = require("PRODUCTOR", "OPERARIO")
 # El veterinario adjunta sus evidencias al evaluar las bajas (necropsia, laboratorio).
-quien_adjunta = require("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
+quien_adjunta = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
 
 
 def carpeta() -> Path:

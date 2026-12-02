@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type TelegramEstado } from "../../api";
+import CopiasSeguridad from "../../components/CopiasSeguridad";
 import Cuentas from "../../components/Cuentas";
 import { Estado, PageHeader, Panel, mensajeError, useToast } from "../../components/ui";
 
@@ -46,6 +47,7 @@ export default function CuentasPlataforma() {
           <p className="muted" style={{ margin: 0 }}>El canal de Telegram de la plataforma no está conectado. Al conectarlo, aquí podrás enviar un mensaje de prueba.</p>
         )}
       </Panel>
+      <CopiasSeguridad />
     </>
   );
 }

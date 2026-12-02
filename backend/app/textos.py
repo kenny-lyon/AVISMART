@@ -12,7 +12,8 @@ LARGO_NOMBRE = 40
 LARGO_GUIA = 20
 
 _LUGAR = re.compile(r"[\w .,'&()/°º#-]+")  # letras (con tildes y ñ), números y signos comunes en nombres de empresas
-_PERSONA = re.compile(r"[^\W\d_]+(?:[ '.-][^\W\d_]+)*\.?")  # solo letras, con espacios, apóstrofo, guion o punto entre palabras
+# Solo letras, con espacios, apóstrofo, guion o punto entre palabras; también abreviaturas como «Dra. Ana» o «Ing. Luis».
+_PERSONA = re.compile(r"[^\W\d_]+(?:(?:\. |[ '.-])[^\W\d_]+)*\.?")
 _GUIA = re.compile(r"[A-Z0-9][A-Z0-9/ -]*")
 
 
@@ -84,7 +85,7 @@ def nombre_persona(valor: str) -> str:
     if len(valor) > LARGO_NOMBRE:
         raise ValueError(f"El nombre puede tener como máximo {LARGO_NOMBRE} caracteres")
     if not _PERSONA.fullmatch(valor):
-        raise ValueError("El nombre de una persona solo puede tener letras y espacios")
+        raise ValueError("El nombre de una persona solo puede tener letras, espacios y abreviaturas como «Dra.»")
     if _letras(valor) < 3:
         raise ValueError("El nombre debe tener al menos 3 letras")
     if _repite(valor, 3):

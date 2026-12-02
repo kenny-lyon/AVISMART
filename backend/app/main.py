@@ -3,6 +3,7 @@ import json
 import re
 import os
 import secrets
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -36,7 +37,8 @@ from .logic import (
     LINEAS,
     normalizar_linea,
     peso_esperado,
-    umbral_mortalidad,
+    umbral_aves,
+    umbral_pct,
 )
 from .models import (
     IntentoLogin,
@@ -58,7 +60,7 @@ from .models import (
     Usuario,
     Vacunacion,
 )
-from . import alertas_correo, antimicrobianos, balanza, bandeja, bioseguridad, clima_local, comparativo, evidencias, inventario, iot, laboratorio, medicamentos, notifications, oximetria, pesaje, prediccion, protocolos, revision_bajas, visitas
+from . import alertas_correo, antimicrobianos, balanza, bandeja, bioseguridad, clima_local, comparativo, evidencias, inventario, iot, laboratorio, medicamentos, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, visitas
 from .textos import GuiaRemision, NombreLugar, NombreLugarOpcional, NombrePersona
 from .notifications import estado_telegram, notificar_alertas, probar_telegram
 from .security import (
@@ -95,7 +97,14 @@ def _arranque():
 
 _arranque()
 
-app = FastAPI(title="AviSmart")
+@asynccontextmanager
+async def _vida(_: FastAPI):
+    # Solo cuando corre el servidor (no al importar el módulo ni en las pruebas): una copia de seguridad por día.
+    respaldo.iniciar_programador(engine)
+    yield
+
+
+app = FastAPI(title="AviSmart", lifespan=_vida)
 app.include_router(evidencias.router)
 app.include_router(revision_bajas.router)
 app.include_router(iot.router)
@@ -111,6 +120,7 @@ app.include_router(bioseguridad.router)
 app.include_router(medicamentos.router)
 app.include_router(oximetria.router)
 app.include_router(alertas_correo.router)
+app.include_router(respaldo.router)
 
 # Nombres legibles de los campos para los mensajes de validación.
 CAMPOS = {
@@ -201,7 +211,8 @@ class RegistroIn(BaseModel):
     mortalidad: int = Field(ge=0)
     alimento_kg: float = Field(ge=0, le=50_000)
     agua_l: float = Field(ge=0, le=100_000)
-    peso_muestra_g: float = Field(ge=25, le=6_000)
+    # Opcional: en granja se pesa 1 o 2 veces por semana. Se exige si el lote lleva DIAS_SIN_PESAR días sin pesarse.
+    peso_muestra_g: float | None = Field(default=None, ge=25, le=6_000)
     # Fase de alimento que se dio; si no se indica, la del plan para ese día.
     fase_alimento: str = Field(default="", max_length=30)
     # Evidencias opcionales (bajas, consumo y pesaje) subidas antes como temporales.
@@ -230,11 +241,17 @@ RegistroIn.model_rebuild()
 class ClimaIn(BaseModel):
     temperatura: float = Field(ge=-10, le=50)
     humedad: float = Field(ge=0, le=100)
+    # Lectura anotada después (por ejemplo, la de la madrugada en la hoja del galpón). Vacío = ahora.
+    fecha_hora: datetime | None = None
 
 
 class VacunaIn(BaseModel):
     nombre: str = Field(min_length=2, max_length=120)
     fecha_programada: date
+    # El personal registra una vacuna que ya se aplicó sin estar programada: fecha_programada es la de aplicación
+    # y queda pendiente solo la conformidad del veterinario.
+    ya_aplicada: bool = False
+    nota: str = Field(default="", max_length=300)
 
 
 class TratamientoIn(BaseModel):
@@ -245,6 +262,8 @@ class TratamientoIn(BaseModel):
     dias_tratamiento: int = Field(ge=1, le=30)
     dias_carencia: int = Field(ge=0, le=60)
     aves_tratadas: int | None = Field(default=None, ge=1)
+    # Motivo del tratamiento: opcional para el personal, obligatorio en la receta del veterinario.
+    diagnostico: str = Field(default="", max_length=500)
 
 
 class ValidarIn(BaseModel):
@@ -258,7 +277,8 @@ class AplicarVacunaIn(BaseModel):
 
 
 class UmbralIn(BaseModel):
-    mortalidad_diaria: int = Field(ge=1, le=500)
+    # % de las aves vivas que mueren en un día; 0,4 % = 20 aves en un lote de 5000.
+    mortalidad_pct: float = Field(ge=0.05, le=5)
 
 
 class CierreIn(BaseModel):
@@ -380,6 +400,8 @@ class GalponIn(BaseModel):
 
 
 MAX_GALPONES = 10
+DIAS_SIN_PESAR = 7  # el registro del día exige el peso si el lote lleva una semana sin pesarse
+DIAS_CLIMA_ATRASADO = 7  # una lectura manual de clima se puede anotar hasta una semana después
 
 
 def _numero_galpon(nombre: str) -> int | None:
@@ -409,19 +431,18 @@ class OrganizacionEstadoIn(BaseModel):
     estado: str
 
 
-ROLES_CLIENTE = ("ADMIN", "PRODUCTOR", "OPERARIO", "VETERINARIO")
+ROLES_CLIENTE = ("PRODUCTOR", "OPERARIO", "VETERINARIO")
 ROLES_PERSONAL = ("PRODUCTOR", "OPERARIO", "VETERINARIO")
 cliente = require(*ROLES_CLIENTE)
 
-# Qué cuentas puede crear y gestionar cada rol. ADMIN solo existe en organizaciones antiguas (Demostración).
+# Qué cuentas puede crear y gestionar cada rol. El productor es el administrador del cliente; la plataforma, el de
+# AviSmart. (El rol heredado ADMIN se retiró: sus cuentas quedan desactivadas, ver db.ensure_schema.)
 CREA = {
     "PLATAFORMA": ("PLATAFORMA",),
-    "ADMIN": ("OPERARIO", "VETERINARIO"),
     "PRODUCTOR": ("OPERARIO", "VETERINARIO"),
 }
 GESTIONA = {
     "PLATAFORMA": ("PLATAFORMA",),
-    "ADMIN": ("ADMIN",) + ROLES_PERSONAL,
     "PRODUCTOR": ("OPERARIO", "VETERINARIO"),
 }
 # Desde la ficha de un cliente, la plataforma gestiona a todo su personal.
@@ -429,7 +450,7 @@ GESTIONA = {
 PLATAFORMA_CREA_EN_CLIENTE = ("OPERARIO", "VETERINARIO")
 PLATAFORMA_GESTIONA_EN_CLIENTE = ROLES_CLIENTE
 # Roles de los que siempre debe quedar al menos una cuenta activa en su ámbito.
-ROLES_RESPONSABLES = ("PLATAFORMA", "ADMIN", "PRODUCTOR")
+ROLES_RESPONSABLES = ("PLATAFORMA", "PRODUCTOR")
 
 
 def _usuario(u: Usuario) -> dict:
@@ -475,7 +496,7 @@ def _origen(db: Session, o: Organizacion) -> dict | None:
     solicitud = db.get(SolicitudContacto, o.solicitud_id)
     if solicitud is None:
         return None
-    productores = {u.email for u in o.usuarios if u.rol in ("PRODUCTOR", "ADMIN")}
+    productores = {u.email for u in o.usuarios if u.rol == "PRODUCTOR"}
     if solicitud.email in productores:
         return None
     return {"nombre": solicitud.nombre, "email": solicitud.email, "fecha": solicitud.creada_en.isoformat(timespec="minutes")}
@@ -499,7 +520,7 @@ def _organizacion(db: Session, o: Organizacion) -> dict:
         "granjas": len(o.granjas),
         "lotes_activos": lotes_activos,
         "responsables": [
-            _usuario(u) for u in sorted(o.usuarios, key=lambda u: (u.rol != "PRODUCTOR", u.id)) if u.rol in ("PRODUCTOR", "ADMIN")
+            _usuario(u) for u in sorted(o.usuarios, key=lambda u: (u.rol != "PRODUCTOR", u.id)) if u.rol == "PRODUCTOR"
         ],
         "personal": {rol: sum(1 for u in o.usuarios if u.rol == rol and u.activo) for rol in ROLES_PERSONAL},
         "telegram_vinculado": bool(o.telegram_chat_id),
@@ -587,6 +608,7 @@ def _alerta(a: Alerta) -> dict:
         "requiere_veterinario": bool(a.requiere_veterinario),
         "observacion": a.observacion,
         "creada_en": a.creada_en.isoformat(timespec="minutes"),
+        "fecha_ref": (a.fecha_ref or a.creada_en.date()).isoformat(),
         "notificacion_estado": a.notificacion_estado or "PENDIENTE",
         "notificacion_error": a.notificacion_error or "",
         "notificada_en": a.notificada_en.isoformat(timespec="minutes") if a.notificada_en else None,
@@ -614,6 +636,7 @@ def _tratamiento(t: Tratamiento) -> dict:
         "dias_restantes": max((libre - hoy).days, 0) if t.estado != "INDICADO" else 0,
         "estado": t.estado,
         "diagnostico": t.diagnostico,
+        "observacion_vet": t.observacion_vet or "",
         "indicado": t.indicado_por is not None,
     }
 
@@ -1000,7 +1023,7 @@ def resumen(db: Session = Depends(get_db), usuario: Usuario = Depends(cliente)):
         "granjas": [_granja(g) for g in granjas],
         "galpones": [_galpon(x) for g in granjas for x in sorted(g.galpones, key=lambda x: x.id)],
         "lotes": [_lote(l) for l in lotes],
-        "umbral_mortalidad": umbral_mortalidad(db, org),
+        "umbral_mortalidad_pct": umbral_pct(db, org),
     }
 
 
@@ -1024,7 +1047,7 @@ def listar_granjas(db: Session = Depends(get_db), usuario: Usuario = Depends(cli
 
 
 @app.post("/api/granjas", status_code=201)
-def crear_granja(body: GranjaIn, db: Session = Depends(get_db), usuario: Usuario = Depends(require("ADMIN", "PRODUCTOR"))):
+def crear_granja(body: GranjaIn, db: Session = Depends(get_db), usuario: Usuario = Depends(require("PRODUCTOR"))):
     granja = Granja(nombre=body.nombre.strip(), organizacion_id=organizacion_de(usuario))
     _ubicar_granja(granja, body)
     db.add(granja)
@@ -1038,7 +1061,7 @@ def editar_granja(
     granja_id: int,
     body: GranjaIn,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("ADMIN", "PRODUCTOR")),
+    usuario: Usuario = Depends(require("PRODUCTOR")),
 ):
     granja = _cargar_granja(db, granja_id, usuario)
     granja.nombre = body.nombre.strip()
@@ -1052,7 +1075,7 @@ def crear_galpon(
     granja_id: int,
     body: GalponIn,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("ADMIN", "PRODUCTOR")),
+    usuario: Usuario = Depends(require("PRODUCTOR")),
 ):
     granja = _cargar_granja(db, granja_id, usuario)
     nombre = _siguiente_galpon(granja)
@@ -1075,7 +1098,7 @@ def editar_galpon(
     galpon_id: int,
     body: GalponIn,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("ADMIN", "PRODUCTOR")),
+    usuario: Usuario = Depends(require("PRODUCTOR")),
 ):
     galpon = _cargar_galpon(db, galpon_id, usuario)
     # El número del galpón no cambia: solo se edita la capacidad.
@@ -1091,7 +1114,7 @@ def editar_galpon(
 def crear_lote(
     body: LoteIn,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("PRODUCTOR", "ADMIN")),
+    usuario: Usuario = Depends(require("PRODUCTOR")),
 ):
     linea = normalizar_linea(body.linea)
     if linea not in LINEAS:
@@ -1152,10 +1175,13 @@ def crear_lote(
                 nota_aplicacion=f"Aplicada en la incubadora ({lote.proveedor}).",
             )
         )
+    # El plan de vacunación del cliente (lo define el veterinario en Protocolos) queda programado desde el primer día.
+    db.flush()
+    creadas, _ = protocolos.programar_plan(db, lote, galpon.granja.organizacion_id, None)
     db.commit()
     db.refresh(lote)
     lote = _cargar_lote(db, lote.id, usuario)
-    return _lote(lote)
+    return {**_lote(lote), "vacunas_del_plan": len(creadas)}
 
 
 def _camara(db: Session, galpon: Galpon, lote: Lote | None = None) -> dict:
@@ -1212,7 +1238,9 @@ def panel(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = Depend
     data["balanza"] = balanza.resumen(db, lote) if lote.estado == "ACTIVO" else None
     data["inventario"] = inventario.resumen(db, lote)
     data["agua_medidor_hoy_l"] = iot.agua_de_hoy(db, lote.galpon_id)
-    data["umbral_mortalidad"] = umbral_mortalidad(db, organizacion_de(usuario))
+    # Umbral en % y su equivalente en aves para las aves vivas de hoy (lo que se muestra en el registro y el panel).
+    data["umbral_mortalidad_pct"] = umbral_pct(db, organizacion_de(usuario))
+    data["umbral_mortalidad"] = umbral_aves(data["umbral_mortalidad_pct"], data["aves_vivas"])
     data["carencias"] = carencias_activas(db, lote.id)
     fase = fase_del_dia(plan_alimento(db, lote), dia_vida(lote))
     data["alimento_hoy"] = _fase(fase) if fase else None
@@ -1301,7 +1329,16 @@ def crear_registro(
     else:
         muestra = pesaje.armar_muestra(body.pesos_muestra, body.pesos_machos, body.pesos_hembras, [(g.aves, g.kg) for g in body.grupos])
     peso_revisar = muestra["promedio"] if muestra else body.peso_muestra_g
-    if not esperado * 0.4 <= peso_revisar <= esperado * 2:
+    if peso_revisar is None:
+        # Día sin pesaje: se acepta mientras el último pesaje sea reciente.
+        pesados = [r.fecha for r in lote.registros if r.peso_muestra_g and r.fecha <= body.fecha]
+        desde = (body.fecha - max(pesados, default=lote.fecha_ingreso)).days
+        if desde >= DIAS_SIN_PESAR:
+            raise HTTPException(
+                status_code=400,
+                detail=f"El lote lleva {desde} días sin pesarse: anota el peso promedio de hoy. Se recomienda pesar 1 o 2 veces por semana",
+            )
+    elif not esperado * 0.4 <= peso_revisar <= esperado * 2:
         raise HTTPException(
             status_code=400,
             detail=f"Un peso promedio de {peso_revisar:g} g no es posible para un pollo de {edad} días (la curva {lote.linea} espera cerca de {esperado:.0f} g). Revisa el dato",
@@ -1309,7 +1346,8 @@ def crear_registro(
 
     if body.descartadas > body.mortalidad:
         raise HTTPException(status_code=400, detail="Las aves sacrificadas no pueden ser más que las bajas del día")
-    peso_muestra = muestra["promedio"] if muestra else body.peso_muestra_g
+    # 0 = ese día no se pesó (la columna no admite vacío en las bases ya creadas).
+    peso_muestra = (muestra["promedio"] if muestra else body.peso_muestra_g) or 0
     fase = body.fase_alimento.strip()
     if fase and fase not in catalogo.NOMBRES_FASE:
         raise HTTPException(status_code=400, detail="El tipo de alimento no es válido")
@@ -1361,16 +1399,23 @@ def crear_clima(
     lote_id: int,
     body: ClimaIn,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("PRODUCTOR", "OPERARIO", "ADMIN")),
+    usuario: Usuario = Depends(require("PRODUCTOR", "OPERARIO")),
 ):
     lote = _cargar_lote(db, lote_id, usuario)
     if lote.estado != "ACTIVO":
         raise HTTPException(status_code=400, detail="El lote ya está cerrado")
     granja = lote.galpon.granja
-    exterior = clima_local.consultar(granja.latitud, granja.longitud)
+    ahora = datetime.now().replace(second=0, microsecond=0)
+    cuando = body.fecha_hora.replace(second=0, microsecond=0, tzinfo=None) if body.fecha_hora else ahora
+    if cuando > ahora + timedelta(minutes=5):
+        raise HTTPException(status_code=400, detail="La hora de la lectura no puede ser futura")
+    if cuando.date() < lote.fecha_ingreso or cuando < ahora - timedelta(days=DIAS_CLIMA_ATRASADO):
+        raise HTTPException(status_code=400, detail=f"La lectura debe ser de los últimos {DIAS_CLIMA_ATRASADO} días y desde el ingreso del lote")
+    # El clima de la zona solo se compara si la lectura es de ahora (el de hace horas ya no es el actual).
+    exterior = clima_local.consultar(granja.latitud, granja.longitud) if ahora - cuando <= timedelta(hours=1) else None
     lectura = LecturaAmbiental(
         galpon_id=lote.galpon_id,
-        fecha_hora=datetime.now().replace(second=0, microsecond=0),
+        fecha_hora=cuando,
         temperatura=body.temperatura,
         humedad=body.humedad,
         origen="MANUAL",
@@ -1438,6 +1483,20 @@ def crear_vacuna(
         raise HTTPException(status_code=400, detail="Elige una vacuna del catálogo")
     if not lote.fecha_ingreso <= body.fecha_programada <= lote.fecha_ingreso + timedelta(days=70):
         raise HTTPException(status_code=400, detail="La fecha programada debe caer dentro de la campaña: desde el ingreso del lote hasta 70 días después")
+    if body.ya_aplicada:
+        if usuario.rol == "VETERINARIO":
+            raise HTTPException(status_code=400, detail="La aplicación la registra el productor o el operario")
+        if body.fecha_programada > date.today():
+            raise HTTPException(status_code=400, detail="La fecha de aplicación no puede ser futura")
+        vacuna = Vacunacion(
+            lote_id=lote.id, nombre=body.nombre.strip(), fecha_programada=body.fecha_programada, estado="APLICADA",
+            observacion="Aplicada sin programación previa.", aprobada_por=None, validado_por=None,
+            fecha_aplicacion=body.fecha_programada, aplicada_por=usuario.id, nota_aplicacion=body.nota.strip(),
+        )
+        db.add(vacuna)
+        db.commit()
+        db.refresh(vacuna)
+        return _vacuna(vacuna)
     vacuna = Vacunacion(
         lote_id=lote.id,
         nombre=body.nombre.strip(),
@@ -1482,7 +1541,8 @@ def crear_tratamiento(
         dias_carencia=body.dias_carencia,
         aves_tratadas=body.aves_tratadas,
         estado="PENDIENTE",
-        diagnostico="",
+        # Motivo que anota el personal (opcional); el veterinario escribe su observación aparte al validarlo.
+        diagnostico=body.diagnostico.strip(),
         validado_por=None,
     )
     db.add(tratamiento)
@@ -1690,7 +1750,7 @@ def validar_tratamiento(
     if tratamiento.estado != "PENDIENTE":
         raise HTTPException(status_code=400, detail="Este tratamiento ya fue revisado")
     tratamiento.estado = body.decision
-    tratamiento.diagnostico = body.observacion.strip()
+    tratamiento.observacion_vet = body.observacion.strip()
     tratamiento.validado_por = usuario.id
     db.commit()
     return _tratamiento(tratamiento)
@@ -1795,7 +1855,7 @@ def atender_alerta(
     _cargar_lote(db, alerta.lote_id, usuario)
     if alerta.requiere_veterinario and usuario.rol != "VETERINARIO":
         raise HTTPException(status_code=403, detail="Esta alerta la revisa el médico veterinario")
-    if not alerta.requiere_veterinario and usuario.rol not in ("PRODUCTOR", "ADMIN"):
+    if not alerta.requiere_veterinario and usuario.rol != "PRODUCTOR":
         raise HTTPException(status_code=403, detail="Esta alerta la atiende el productor")
     if body.decision not in ("ATENDIDA", "VISTA"):
         raise HTTPException(status_code=400, detail="La decisión no es válida")
@@ -1807,8 +1867,8 @@ def atender_alerta(
 
 
 def _usuarios_del_ambito(db: Session, actual: Usuario):
-    """Un ADMIN ve las cuentas de su organización; PLATAFORMA ve solo las cuentas de plataforma.
-    El PRODUCTOR no ve las cuentas de administración: solo productores, operarios y veterinarios."""
+    """PLATAFORMA ve solo las cuentas de plataforma; el PRODUCTOR, las de su organización (productores, operarios y
+    veterinarios)."""
     consulta = db.query(Usuario)
     if actual.rol == "PLATAFORMA":
         return consulta.filter(Usuario.organizacion_id.is_(None), Usuario.rol == "PLATAFORMA")
@@ -1892,14 +1952,14 @@ def _cambiar_estado(db: Session, usuario: Usuario, activo: bool, actual: Usuario
     if usuario.rol in ROLES_RESPONSABLES and usuario.activo and not activo:
         activos = ambito.filter(Usuario.rol == usuario.rol, Usuario.activo == 1).count()
         if activos <= 1:
-            nombre = {"PLATAFORMA": "Propietario de la plataforma", "ADMIN": "Administrador", "PRODUCTOR": "Productor"}[usuario.rol]
+            nombre = {"PLATAFORMA": "Propietario de la plataforma", "PRODUCTOR": "Productor"}[usuario.rol]
             raise HTTPException(status_code=400, detail=f"Debe quedar al menos un {nombre} activo")
     usuario.activo = 1 if activo else 0
     db.commit()
     return _usuario(usuario)
 
 
-gestor = require("ADMIN", "PRODUCTOR", "PLATAFORMA")
+gestor = require("PRODUCTOR", "PLATAFORMA")
 
 
 @app.get("/api/usuarios")
@@ -1933,17 +1993,18 @@ def cambiar_estado_usuario(
 def guardar_umbral(
     body: UmbralIn,
     db: Session = Depends(get_db),
-    actual: Usuario = Depends(require("VETERINARIO", "ADMIN")),
+    actual: Usuario = Depends(require("VETERINARIO")),
 ):
     clave = clave_umbral(organizacion_de(actual))
+    valor = str(round(body.mortalidad_pct, 2))
     row = db.get(Configuracion, clave)
     if row is None:
-        row = Configuracion(clave=clave, valor=str(body.mortalidad_diaria))
+        row = Configuracion(clave=clave, valor=valor)
         db.add(row)
     else:
-        row.valor = str(body.mortalidad_diaria)
+        row.valor = valor
     db.commit()
-    return {"mortalidad_diaria": body.mortalidad_diaria}
+    return {"mortalidad_pct": float(valor)}
 
 
 @app.get("/api/notificaciones/estado")
@@ -1965,7 +2026,7 @@ def probar_notificaciones(_: Usuario = Depends(require("PLATAFORMA"))):
 # Telegram del cliente: cada organización vincula su propio chat.
 # ---------------------------------------------------------------------------
 
-gestor_cliente = require("PRODUCTOR", "ADMIN")
+gestor_cliente = require("PRODUCTOR")
 
 
 def _mi_organizacion(db: Session, usuario: Usuario) -> Organizacion:
@@ -2223,7 +2284,7 @@ def cerrar_lote(
     lote_id: int,
     body: CierreIn,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("PRODUCTOR", "ADMIN")),
+    usuario: Usuario = Depends(require("PRODUCTOR")),
 ):
     lote = _cargar_lote(db, lote_id, usuario)
     if lote.estado != "ACTIVO" or lote.cierre is not None:
@@ -2305,7 +2366,7 @@ def cerrar_lote(
 def consultar_cierre(
     lote_id: int,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("PRODUCTOR", "ADMIN")),
+    usuario: Usuario = Depends(require("PRODUCTOR")),
 ):
     _cargar_lote(db, lote_id, usuario)
     cierre = db.query(CierreLote).filter(CierreLote.lote_id == lote_id).first()
@@ -2335,7 +2396,7 @@ def _datos_reporte(db: Session, lote_id: int, usuario: Usuario):
 def reporte_pdf(
     lote_id: int,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("PRODUCTOR", "ADMIN")),
+    usuario: Usuario = Depends(require("PRODUCTOR")),
 ):
     from .reports import generar_pdf
 
@@ -2351,7 +2412,7 @@ def reporte_pdf(
 def reporte_excel(
     lote_id: int,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(require("PRODUCTOR", "ADMIN")),
+    usuario: Usuario = Depends(require("PRODUCTOR")),
 ):
     from .reports import generar_excel
 

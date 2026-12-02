@@ -42,8 +42,8 @@ export default function Bioseguridad() {
   const [guardando, setGuardando] = useState(false);
   const [errorForm, setErrorForm] = useState("");
 
-  const puedeInspeccionar = ["VETERINARIO", "PRODUCTOR", "ADMIN"].includes(usuario?.rol ?? "");
-  const puedeLimpiar = ["PRODUCTOR", "OPERARIO", "ADMIN"].includes(usuario?.rol ?? "");
+  const puedeInspeccionar = ["VETERINARIO", "PRODUCTOR"].includes(usuario?.rol ?? "");
+  const puedeLimpiar = ["PRODUCTOR", "OPERARIO"].includes(usuario?.rol ?? "");
 
   useEffect(() => {
     api<Datos>("/bioseguridad").then(setDatos).catch((err) => setError(mensajeError(err)));
