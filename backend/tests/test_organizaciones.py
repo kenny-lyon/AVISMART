@@ -5,9 +5,7 @@ RECEPCION = {"proveedor": "Incubadora San Fernando", "sexo": "MIXTO", "descarte_
 from datetime import date, datetime, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from tests.evidencia_prueba import guia
 from app.db import Base, get_db
@@ -24,6 +22,7 @@ from app.models import (
     Vacunacion,
 )
 from app.security import hash_password
+from tests.motor import motor_prueba
 
 CLAVE = "clave-de-prueba-123"
 
@@ -32,7 +31,7 @@ class OrganizacionesTest(unittest.TestCase):
     """Cada cliente ve solo lo suyo; la plataforma administra clientes y no opera granjas avícolas."""
 
     def setUp(self):
-        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        self.engine = motor_prueba()
         Base.metadata.create_all(self.engine)
         self.Session = sessionmaker(bind=self.engine, autoflush=False, autocommit=False)
 

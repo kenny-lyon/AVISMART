@@ -1,0 +1,92 @@
+# AviSmart en un servidor: base PostgreSQL, API y web con HTTPS. Guía: despliegue/LEEME.md
+#   python crear_env.py      # una vez: crea .env con claves al azar
+#   docker compose up -d --build
+name: avismart
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: avismart
+      POSTGRES_USER: avismart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en despliegue/.env (python crear_env.py)}
+    volumes:
+      - base:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U avismart -d avismart"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [interna]
+    # Sin puertos publicados: la base solo es visible para la API.
+
+  api:
+    build: ../backend
+    image: avismart-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://avismart:${POSTGRES_PASSWORD}@db:5432/avismart
+      AVISMART_JWT_SECRET: ${AVISMART_JWT_SECRET:?Falta AVISMART_JWT_SECRET en despliegue/.env (python crear_env.py)}
+      AVISMART_URL_PUBLICA: https://${DOMINIO}
+      AVISMART_DEV: "false"
+      AVISMART_DEMO: "false"
+      # Solo se cree la IP reenviada si viene de Caddy (IP fija en la red interna).
+      AVISMART_PROXIES_CONFIABLES: 172.31.250.10
+      AVISMART_PROCESOS: ${AVISMART_PROCESOS:-2}
+      AVISMART_RESPALDO_AUTOMATICO: ${AVISMART_RESPALDO_AUTOMATICO:-true}
+      AVISMART_RESPALDOS_DIAS: ${AVISMART_RESPALDOS_DIAS:-14}
+      AVISMART_RESPALDO_FOTOS_CAMARA: ${AVISMART_RESPALDO_FOTOS_CAMARA:-false}
+      AVISMART_VERIFICAR_DNS: ${AVISMART_VERIFICAR_DNS:-true}
+      AVISMART_TELEFONO_EMERGENCIA: ${AVISMART_TELEFONO_EMERGENCIA:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TZ: ${ZONA_HORARIA:-America/Lima}
+    volumes:
+      - adjuntos:/datos/adjuntos
+      # Carpeta del servidor: así las copias se pueden llevar fuera (otro disco, la nube).
+      - ${CARPETA_RESPALDOS:-./respaldos}:/datos/respaldos
+    networks: [interna]
+
+  web:
+    build: ../frontend
+    image: avismart-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DOMINIO: ${DOMINIO:?Falta DOMINIO en despliegue/.env}
+    ports:
+      - "${PUERTO_HTTP:-80}:80"
+      - "${PUERTO_HTTPS:-443}:443"
+      - "${PUERTO_HTTPS:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+      - caddy_config:/config
+    networks:
+      interna:
+        ipv4_address: 172.31.250.10
+
+networks:
+  interna:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+
+volumes:
+  base:
+  adjuntos:
+  certificados:
+  caddy_config:

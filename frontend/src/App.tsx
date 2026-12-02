@@ -23,6 +23,7 @@ const Panel = lazy(() => import("./pages/Panel"));
 const ClienteDetalle = lazy(() => import("./pages/plataforma/ClienteDetalle"));
 const Clientes = lazy(() => import("./pages/plataforma/Clientes"));
 const CuentasPlataforma = lazy(() => import("./pages/plataforma/CuentasPlataforma"));
+const UsoSistema = lazy(() => import("./pages/plataforma/Uso"));
 const Propietario = lazy(() => import("./pages/Propietario"));
 const Registro = lazy(() => import("./pages/Registro"));
 const Alimentacion = lazy(() => import("./pages/Alimentacion"));
@@ -119,6 +120,7 @@ export default function App() {
           <Route path="/plataforma/clientes/:id" element={<ClienteDetalle />} />
           <Route path="/plataforma/solicitudes" element={<Propietario />} />
           <Route path="/plataforma/cuentas" element={<CuentasPlataforma />} />
+          <Route path="/plataforma/uso" element={<UsoSistema />} />
         </Route>
         <Route path="*" element={<Navigate to={usuario ? inicio(usuario) : "/"} replace />} />
       </Routes>

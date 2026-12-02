@@ -123,6 +123,7 @@ const TONOS: Record<string, string> = {
   ACTIVO: "ok", ACTIVA: "ok", VALIDADA: "ok", ATENDIDA: "ok", CONTACTADA: "ok", CLIENTE: "acento", ENVIADA: "ok",
   PENDIENTE: "alerta", INDICADO: "alerta", NUEVA: "alerta", VISTA: "info", OBSERVADA: "riesgo", VENCIDA: "riesgo", SOSPECHOSA: "riesgo", PROGRAMADA: "info", APLICADA: "acento", SUSPENDIDA: "riesgo",
   CERRADO: "neutro", DESCARTADA: "neutro", BAJA: "neutro", INACTIVO: "neutro", FALLIDA: "riesgo",
+  AL_DIA: "ok", IRREGULAR: "alerta", SIN_USO: "riesgo", SIN_LOTE: "neutro",
   SALUD: "riesgo", RECORDATORIO: "alerta", AMBIENTE: "info", CRECIMIENTO: "acento", VISITA: "alerta", ALIMENTO: "alerta",
 };
 

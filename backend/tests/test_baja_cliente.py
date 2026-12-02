@@ -9,15 +9,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from tests.evidencia_prueba import guia
 from app.db import Base, get_db
 from app.main import app
 from app.models import Alerta, Configuracion, Galpon, Granja, Lote, Organizacion, RegistroDiario, SolicitudContacto, Usuario
 from app.security import hash_password
+from tests.motor import motor_prueba
 
 CLAVE = "ClavePrueba123"
 
@@ -27,7 +26,7 @@ class BajaClienteTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.entorno = patch.dict(os.environ, {"AVISMART_RESPALDOS": self.tmp.name, "AVISMART_PROXIES_CONFIABLES": "testclient"})
         self.entorno.start()
-        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        self.engine = motor_prueba()
         self.Session = sessionmaker(bind=self.engine, autoflush=False, autocommit=False)
         Base.metadata.create_all(self.engine)
 
@@ -101,9 +100,14 @@ class BajaClienteTest(unittest.TestCase):
 
         respaldo = Path(self.tmp.name) / cuerpo["respaldo"]
         self.assertTrue(respaldo.exists())
-        copia = sqlite3.connect(respaldo)
-        self.assertEqual(copia.execute("select count(*) from organizaciones").fetchone()[0], 2, "el respaldo es de antes de borrar")
-        copia.close()
+        if respaldo.suffix == ".sql":  # PostgreSQL: volcado de pg_dump
+            volcado = respaldo.read_text(encoding="utf-8")
+            self.assertIn("Avícola Andina", volcado, "el respaldo es de antes de borrar")
+            self.assertIn("Granja Sur", volcado)
+        else:
+            copia = sqlite3.connect(respaldo)
+            self.assertEqual(copia.execute("select count(*) from organizaciones").fetchone()[0], 2, "el respaldo es de antes de borrar")
+            copia.close()
 
         exportacion = Path(self.tmp.name) / "clientes" / cuerpo["exportacion"]
         datos = json.loads(exportacion.read_text(encoding="utf-8"))

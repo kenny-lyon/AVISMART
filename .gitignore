@@ -6,3 +6,6 @@ __pycache__
 .pytest_cache
 .env
 backend/adjuntos/
+backend/respaldos/
+frontend/e2e-informe/
+frontend/e2e-resultados/

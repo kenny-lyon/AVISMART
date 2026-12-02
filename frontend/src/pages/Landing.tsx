@@ -81,7 +81,9 @@ function useAparecerAlBajar() {
           }
         }
       },
-      { threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
+      // Sin margen inferior: el bloque ya está 40 px más abajo por la animación; con margen, la franja que asoma
+      // al pie de la portada quedaba vacía hasta que la persona bajaba.
+      { threshold: 0.1 },
     );
     bloques.forEach((b) => observador.observe(b));
     return () => observador.disconnect();

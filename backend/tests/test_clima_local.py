@@ -4,15 +4,14 @@ from datetime import date, datetime
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from tests.evidencia_prueba import guia
 from app.db import Base, get_db
 from app.main import app
 from app.models import Galpon, Granja, Organizacion, Usuario
 from app.security import hash_password
+from tests.motor import motor_prueba
 
 CLAVE = "Clave#Prueba1"
 EXTERIOR = {"temperatura": 9.5, "humedad": 40.0, "minima": -2.0, "hora_minima": "2026-10-29T04:00",
@@ -21,7 +20,7 @@ EXTERIOR = {"temperatura": 9.5, "humedad": 40.0, "minima": -2.0, "hora_minima": 
 
 class ClimaLocalTest(unittest.TestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        self.engine = motor_prueba()
         self.Session = sessionmaker(bind=self.engine, autoflush=False, autocommit=False)
         Base.metadata.create_all(self.engine)
 

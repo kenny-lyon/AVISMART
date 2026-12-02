@@ -5,15 +5,14 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import antispam
 from app.db import Base, get_db
 from app.main import app
 from app.models import Organizacion, SolicitudContacto, Usuario
 from app.security import hash_password
+from tests.motor import motor_prueba
 
 # Dominios "reales" para las pruebas: no se consulta internet.
 DOMINIOS_OK = {"granja.pe", "gmail.com", "avicola.pe"}
@@ -38,7 +37,7 @@ def solicitud(**cambios):
 @patch("app.antispam.dominio_recibe_correo", side_effect=lambda d: d in DOMINIOS_OK)
 class ContactoApiTest(unittest.TestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        self.engine = motor_prueba()
         self.Session = sessionmaker(bind=self.engine, autoflush=False, autocommit=False)
         Base.metadata.create_all(self.engine)
 

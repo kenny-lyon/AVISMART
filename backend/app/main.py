@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
 from . import antispam, baja_cliente, catalogo, correo
-from .db import Base, SessionLocal, engine, ensure_schema, get_db
+from .db import SessionLocal, engine, get_db, preparar_base
 from .logic import (
     carencias_activas,
     clave_umbral,
@@ -60,7 +60,7 @@ from .models import (
     Usuario,
     Vacunacion,
 )
-from . import alertas_correo, antimicrobianos, balanza, bandeja, bioseguridad, clima_local, comparativo, evidencias, inventario, iot, laboratorio, medicamentos, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, visitas
+from . import alertas_correo, antimicrobianos, balanza, bandeja, bioseguridad, clima_local, comparativo, evidencias, inventario, iot, laboratorio, medicamentos, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, uso, visitas
 from .textos import GuiaRemision, NombreLugar, NombreLugarOpcional, NombrePersona
 from .notifications import estado_telegram, notificar_alertas, probar_telegram
 from .security import (
@@ -80,8 +80,7 @@ from .seed import asegurar_tratamiento_demo, seed
 
 
 def _arranque():
-    Base.metadata.create_all(bind=engine)
-    ensure_schema()
+    preparar_base()
     db = SessionLocal()
     try:
         if os.getenv("AVISMART_DEMO", "false").lower() in ("1", "true", "si", "sí"):
@@ -121,6 +120,7 @@ app.include_router(medicamentos.router)
 app.include_router(oximetria.router)
 app.include_router(alertas_correo.router)
 app.include_router(respaldo.router)
+app.include_router(uso.router)
 
 # Nombres legibles de los campos para los mensajes de validación.
 CAMPOS = {

@@ -1,0 +1,34 @@
+# AviSmart detrás de Caddy: HTTPS automático (Let's Encrypt) para DOMINIO, la web compilada y /api hacia la API.
+# Con DOMINIO=localhost usa un certificado local (para probar en la PC).
+{$DOMINIO} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), geolocation=(self), microphone=()"
+		-Server
+	}
+
+	handle /api/* {
+		# Fotos y guías de hasta 30 MB. Caddy envía la IP real del visitante en X-Forwarded-For.
+		request_body {
+			max_size 30MB
+		}
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		# Los archivos de /assets llevan una huella en el nombre: se guardan un año.
+		# El resto (index.html, sw.js, rutas de la aplicación) se revisa siempre, para que las versiones nuevas lleguen.
+		@huella path /assets/*
+		@sin_huella not path /assets/*
+		header @huella Cache-Control "public, max-age=31536000, immutable"
+		header @sin_huella Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

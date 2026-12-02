@@ -1,13 +1,12 @@
 import unittest
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.db import Base
 from app.logic import evaluar_clima, evaluar_registro, peso_esperado
-from app.models import Configuracion, LecturaAmbiental, Lote, RegistroDiario
+from app.models import Configuracion, Galpon, Granja, LecturaAmbiental, Lote, RegistroDiario, Usuario
+from tests.motor import motor_prueba
 
 
 class CurvasTest(unittest.TestCase):
@@ -32,14 +31,17 @@ class CurvasTest(unittest.TestCase):
 
 class AlertasTest(unittest.TestCase):
     def setUp(self):
-        engine = create_engine(
-            "sqlite://",
-            connect_args={"check_same_thread": False},
-            poolclass=StaticPool,
-        )
+        engine = motor_prueba()
         Base.metadata.create_all(engine)
         self.db = sessionmaker(bind=engine)()
         self.ingreso = date(2026, 1, 1)
+        # Galpón y usuario a los que apuntan el lote y los registros (PostgreSQL exige que existan).
+        self.db.add_all([
+            Granja(id=1, nombre="Granja", ubicacion="Juliaca"),
+            Galpon(id=1, granja_id=1, nombre="Galpón 01", capacidad=5000),
+            Usuario(id=1, nombre="Operario", email="operario@prueba.pe", password_hash="x", rol="OPERARIO"),
+        ])
+        self.db.flush()
         self.lote = Lote(
             id=1,
             galpon_id=1,

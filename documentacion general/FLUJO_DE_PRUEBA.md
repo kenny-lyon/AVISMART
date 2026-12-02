@@ -313,7 +313,7 @@ Cuenta de plataforma.
    - Se vuelve a la lista con el aviso *"… fue eliminado. Se descargó el archivo con su información."*
    - Su solicitud pasa a *Descartadas* como **"Cliente dado de baja"**.
    - Su correo queda libre para volver a usarse.
-5. En el servidor quedan la copia de respaldo `backend/respaldos/avismart_antes_eliminar_<nombre>_<fecha>.db` y la exportación en `backend/respaldos/clientes/`.
+5. En el servidor quedan la copia de respaldo `backend/respaldos/avismart_antes_eliminar_<nombre>_<fecha>.db` (con PostgreSQL, `.sql`) y la exportación en `backend/respaldos/clientes/`.
 
 ---
 
@@ -589,6 +589,19 @@ Para probarlo en la computadora: F12 → pestaña **Network (Red)** → en *No t
   Antes de reemplazar nada guarda el estado actual como `…_antes_restaurar.zip`, así que se puede deshacer. Si el sistema está encendido, no restaura y lo avisa.
 
   Ajustes opcionales en `backend\.env`: `AVISMART_RESPALDOS` (carpeta; en producción, un disco que no sea el del sistema), `AVISMART_RESPALDOS_DIAS` (cuántas diarias guardar), `AVISMART_RESPALDO_FOTOS_CAMARA=true` (incluir las fotos de la cámara) y `AVISMART_RESPALDO_AUTOMATICO=false` (desactivarlas).
+- **Base de datos.** Sin `DATABASE_URL` en `backend\.env`, AviSmart usa SQLite (`backend\avismart.db`), como en esta PC. En producción se usa PostgreSQL: `DATABASE_URL=postgresql+psycopg://usuario:clave@servidor:5432/avismart`. Las tablas se crean y se ponen al día solas al encender (migraciones con Alembic, carpeta `backend\migraciones\`); la base anterior quedó marcada con la versión inicial sin perder datos.
+
+  Pasar los datos de esta PC a PostgreSQL (con el sistema apagado y la base de destino vacía; pide la clave):
+
+  ```powershell
+  cd backend
+  .\.venv\Scripts\python.exe -m app.pasar_a_postgresql --destino postgresql+psycopg://avismart@servidor:5432/avismart
+  ```
+
+  Copia todo en una sola transacción y compara cuántas filas pasaron de cada tabla. Las evidencias (`backend\adjuntos\`) se copian aparte. Con PostgreSQL, las copias de seguridad llevan `avismart.sql` (de `pg_dump`) y `restaurar_respaldo` la carga con `psql`; si no están en el PATH, se indica su carpeta en `AVISMART_PG_BIN`.
+
+  Si se cambia `app\models.py`, la migración se crea con `.\.venv\Scripts\python.exe -m app.nueva_migracion "qué cambia"` (compara con una base vacía) y se revisa el archivo en `migraciones\versions\`. Las pruebas fallan si el modelo cambió sin migración. Para correr las pruebas contra PostgreSQL: `AVISMART_PRUEBAS_PG=postgresql+psycopg://…/base_de_pruebas` (la base se borra entera).
+- **Pruebas de pantallas (Playwright).** En `frontend`, `npm run test:e2e` abre Chrome y recorre los flujos clave: acceso por rol, el registro del día con bajas sobre el umbral → dictamen del veterinario → lo ve el productor, el registro sin señal que se envía solo al volver la conexión y la copia de seguridad de la plataforma. Levantan su propia API con una base temporal nueva (puerto 8110) y la web compilada (puerto 4180): no tocan la base real ni necesitan apagar el sistema. Tardan cerca de un minuto; si algo falla, `npm run test:e2e:informe` muestra el paso, la captura y el recorrido grabado. Las pruebas del backend siguen en `backend` (`python -m unittest discover -s tests`).
 - **Otros datos que ya existen:** el cliente **Avicola Ruelas**, con productor, operario y veterinario. En Solicitudes, *Avicola Ruelas* está en **Clientes** y *produjhonel* en **Descartadas**.
 - Devolver el umbral de mortalidad a **0,4 %** al terminar, si se cambió.
 - Si un lote tiene un tratamiento, no se puede cerrar con una fecha de faena anterior al fin de la carencia. Se compara con la fecha de faena, no con la de hoy.

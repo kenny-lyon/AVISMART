@@ -136,7 +136,14 @@ def exportar(db: Session, organizacion: Organizacion) -> dict:
 
 
 def respaldar_base(db: Session, etiqueta: str) -> Path:
-    """Copia completa y consistente de la base SQLite, aunque esté en uso."""
+    """Copia completa y consistente de la base, aunque esté en uso: archivo .db (SQLite) o volcado .sql (PostgreSQL)."""
+    bind = db.get_bind()
+    if bind.dialect.name == "postgresql":
+        from .respaldo import volcar_postgresql
+
+        destino = carpeta_respaldos() / f"avismart_antes_eliminar_{etiqueta}.sql"
+        volcar_postgresql(bind, destino)
+        return destino
     destino = carpeta_respaldos() / f"avismart_antes_eliminar_{etiqueta}.db"
     origen = db.connection().connection.driver_connection
     copia = sqlite3.connect(destino)

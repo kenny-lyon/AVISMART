@@ -7,7 +7,8 @@ en un servidor o en Docker, sin programar nada en el sistema operativo). Cada co
     (pueden ser miles y se renuevan solas); se incluyen con AVISMART_RESPALDO_FOTOS_CAMARA=true.
 Se guardan las últimas AVISMART_RESPALDOS_DIAS copias diarias (14 por defecto) en AVISMART_RESPALDOS/diarios.
 En producción conviene que AVISMART_RESPALDOS apunte a un disco o almacenamiento que no sea el del servidor.
-Restaurar: python -m app.restaurar_respaldo <archivo.zip> (con el sistema apagado).
+Restaurar: python -m app.restaurar_respaldo <archivo.zip> (con el sistema apagado). PostgreSQL necesita pg_dump y psql
+(cliente de PostgreSQL de la misma versión o más nueva que el servidor), en el PATH o en AVISMART_PG_BIN.
 """
 import logging
 import os
@@ -55,6 +56,41 @@ def carpeta_diarios() -> Path:
     return destino
 
 
+def programa_pg(nombre: str) -> str:
+    """Ruta de pg_dump o psql: del PATH o de la carpeta AVISMART_PG_BIN (p. ej. C:/Program Files/PostgreSQL/16/bin)."""
+    carpeta = os.getenv("AVISMART_PG_BIN", "").strip()
+    ruta = shutil.which(nombre, path=carpeta) if carpeta else shutil.which(nombre)
+    if not ruta:
+        raise RuntimeError(f"No se encontró {nombre}: instala el cliente de PostgreSQL o indica su carpeta en AVISMART_PG_BIN")
+    return ruta
+
+
+def _conexion_pg(bind: Engine) -> tuple[str, dict]:
+    """Dirección para pg_dump/psql sin la clave (la clave va en PGPASSWORD, no en la lista de procesos)."""
+    url = bind.url
+    entorno = {**os.environ}
+    if url.password:
+        entorno["PGPASSWORD"] = str(url.password)
+    return url.set(drivername="postgresql", password=None).render_as_string(hide_password=False), entorno
+
+
+def volcar_postgresql(bind: Engine, archivo: Path) -> None:
+    url, entorno = _conexion_pg(bind)
+    with open(archivo, "wb") as salida:
+        subprocess.run([programa_pg("pg_dump"), "--no-owner", "--no-privileges", "--dbname", url],
+                       stdout=salida, env=entorno, check=True, timeout=600)
+
+
+def restaurar_postgresql(bind: Engine, archivo: Path) -> None:
+    """Vacía la base y carga el volcado en una sola transacción: si algo falla, la base queda como estaba."""
+    url, entorno = _conexion_pg(bind)
+    bind.dispose()
+    with open(archivo, "rb") as entrada:
+        script = b"SET client_min_messages = warning;\nDROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n" + entrada.read()
+    subprocess.run([programa_pg("psql"), "--quiet", "--no-psqlrc", "--single-transaction", "-v", "ON_ERROR_STOP=1", "--dbname", url],
+                   input=script, stdout=subprocess.DEVNULL, env=entorno, check=True, timeout=1800)
+
+
 def _volcar_base(bind: Engine, destino: Path) -> str:
     """Escribe la base en `destino` y devuelve el nombre que lleva dentro del .zip."""
     if bind.dialect.name == "sqlite":
@@ -71,8 +107,7 @@ def _volcar_base(bind: Engine, destino: Path) -> str:
         return archivo.name
     if bind.dialect.name == "postgresql":
         archivo = destino / "avismart.sql"
-        url = bind.url.render_as_string(hide_password=False).replace("postgresql+psycopg", "postgresql").replace("postgresql+psycopg2", "postgresql")
-        subprocess.run(["pg_dump", "--no-owner", "--file", str(archivo), url], check=True, timeout=600)
+        volcar_postgresql(bind, archivo)
         return archivo.name
     raise RuntimeError(f"No sé respaldar una base {bind.dialect.name}")
 
@@ -193,3 +228,10 @@ def crear_manual(db: Session = Depends(get_db), _: Usuario = Depends(plataforma)
         log.exception("No se pudo crear la copia manual")
         raise HTTPException(status_code=500, detail="No se pudo crear la copia de seguridad") from error
     return {"archivo": ruta.name, **listar()}
+
+
+if __name__ == "__main__":
+    # Copia manual desde la línea de comandos (p. ej. antes de actualizar): python -m app.respaldo
+    from .db import engine
+
+    print(f"Copia creada: {crear_respaldo(engine, 'manual')}")

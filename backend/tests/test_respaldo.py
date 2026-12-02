@@ -9,12 +9,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from tests import evidencia_prueba  # noqa: F401  (carpeta de adjuntos temporal)
+from tests.motor import PG, motor_prueba
 from app import respaldo
-from app.db import Base, get_db
+from app.db import Base, get_db, preparar_base
 from app.main import app
 from app.models import Usuario
 from app.security import hash_password
@@ -100,6 +101,48 @@ class RespaldoTest(unittest.TestCase):
         self.assertEqual(r.json()["copias"][0]["tipo"], "manual")
         self.assertEqual(r.json()["dias_guardados"], 3)
         self.assertEqual(c.get("/api/plataforma/respaldos").status_code, 401)
+
+
+@unittest.skipUnless(PG, "solo con AVISMART_PRUEBAS_PG (y pg_dump/psql en el PATH o en AVISMART_PG_BIN)")
+class RespaldoPostgresTest(unittest.TestCase):
+    """Con PostgreSQL la copia lleva un volcado de pg_dump y se restaura con psql."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="respaldos_pg_"))
+        self.adj = Path(tempfile.mkdtemp(prefix="adjuntos_pg_"))
+        self.env = patch.dict(os.environ, {"AVISMART_RESPALDOS": str(self.tmp / "respaldos"), "AVISMART_ADJUNTOS": str(self.adj)})
+        self.env.start()
+        self.engine = motor_prueba()
+        preparar_base(self.engine)
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO organizaciones (nombre, estado, creada_en) VALUES ('Avícola Andina', 'ACTIVA', now())"))
+        (self.adj / "org_1").mkdir()
+        (self.adj / "org_1" / "guia.pdf").write_bytes(b"%PDF guia")
+
+    def tearDown(self):
+        self.engine.dispose()
+        self.env.stop()
+
+    def contar(self) -> int:
+        with self.engine.connect() as c:
+            return c.execute(text("SELECT count(*) FROM organizaciones")).scalar()
+
+    def test_copia_y_restauracion_completas(self):
+        from app.restaurar_respaldo import restaurar
+        ruta = respaldo.crear_respaldo(self.engine, "manual")
+        with zipfile.ZipFile(ruta) as z:
+            self.assertIn("avismart.sql", z.namelist())
+            self.assertIn("Avícola Andina", z.read("avismart.sql").decode("utf-8"))
+        # Después de la copia se agrega un cliente y se pierde una evidencia: restaurar vuelve al estado de la copia.
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO organizaciones (nombre, estado, creada_en) VALUES ('Posterior', 'ACTIVA', now())"))
+        (self.adj / "org_1" / "guia.pdf").unlink()
+        self.assertEqual(self.contar(), 2)
+        self.assertEqual(restaurar(ruta, self.engine, self.adj), 1)
+        self.assertEqual(self.contar(), 1)
+        self.assertTrue((self.adj / "org_1" / "guia.pdf").exists())
+        with self.engine.connect() as c:
+            self.assertIsNotNone(c.execute(text("SELECT version_num FROM alembic_version")).scalar(), "las migraciones vuelven con la copia")
 
 
 if __name__ == "__main__":

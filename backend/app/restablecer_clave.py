@@ -9,7 +9,7 @@ y cierra todas las sesiones abiertas de la cuenta.
 import argparse
 import secrets
 
-from .db import Base, SessionLocal, engine, ensure_schema
+from .db import SessionLocal, preparar_base
 from .models import Usuario
 from .security import establecer_clave
 
@@ -19,8 +19,7 @@ def main() -> None:
     parser.add_argument("--email", required=True)
     args = parser.parse_args()
 
-    Base.metadata.create_all(bind=engine)
-    ensure_schema()
+    preparar_base()
     db = SessionLocal()
     try:
         email = args.email.strip().lower()

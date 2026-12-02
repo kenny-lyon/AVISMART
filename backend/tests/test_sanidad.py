@@ -3,14 +3,13 @@ import unittest
 from datetime import date, datetime, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_db
 from app.main import app
 from app.models import Alerta, Galpon, Granja, Lote, Organizacion, RegistroDiario, Tratamiento, Usuario, Vacunacion
 from app.security import hash_password
+from tests.motor import motor_prueba
 
 HOY = date.today()
 CLAVE = "ClavePrueba123"
@@ -18,7 +17,7 @@ CLAVE = "ClavePrueba123"
 
 class SanidadTest(unittest.TestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        self.engine = motor_prueba()
         self.Session = sessionmaker(bind=self.engine, autoflush=False, autocommit=False)
         Base.metadata.create_all(self.engine)
 

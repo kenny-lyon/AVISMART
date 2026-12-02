@@ -43,7 +43,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // xfwd envía la IP real del visitante al backend (límites por IP del formulario de contacto).
-      "/api": { target: "http://127.0.0.1:8000", xfwd: true },
+      // AVISMART_API: otra API (las pruebas de pantallas usan la suya, con una base temporal).
+      "/api": { target: process.env.AVISMART_API || "http://127.0.0.1:8000", xfwd: true },
     },
   },
 });

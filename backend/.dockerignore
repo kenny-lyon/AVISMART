@@ -1,0 +1,10 @@
+# Nada de datos ni secretos dentro de la imagen.
+.venv
+.env
+*.db
+*.db-*
+adjuntos
+respaldos
+tests
+**/__pycache__
+*.log

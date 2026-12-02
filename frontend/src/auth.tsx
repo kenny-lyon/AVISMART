@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, cerrarSesionLocal, guardarSesion, iniciarSoporte, leerToken, terminarSoporte, type Usuario } from "./api";
-import { conCopia } from "./offline";
+import { conCopia, guardarCopia, sinConexion } from "./offline";
 
 type AuthState = {
   usuario: Usuario | null;
@@ -16,8 +16,14 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [usuario, setUsuarioEstado] = useState<Usuario | null>(null);
   const [listo, setListo] = useState(false);
+  // Cada vez que llegan los datos de la cuenta se guarda la copia: si la página se recarga en el galpón sin señal,
+  // se entra con ella (antes solo se guardaba al abrir la aplicación, no al iniciar sesión).
+  const setUsuario = (u: Usuario | null) => {
+    if (u) guardarCopia("usuario", u);
+    setUsuarioEstado(u);
+  };
 
   useEffect(() => {
     if (!leerToken()) {
@@ -26,8 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     // Sin señal se entra con la última copia del usuario: así se puede registrar en el galpón.
     conCopia("usuario", () => api<Usuario>("/me"))
-      .then((r) => setUsuario(r.datos))
-      .catch(() => cerrarSesionLocal())
+      .then((r) => (r.copia ? setUsuarioEstado(r.datos) : setUsuario(r.datos)))
+      // Solo se cierra la sesión si el servidor la rechaza; un corte de señal no borra la sesión ni las copias.
+      .catch((err) => { if (!sinConexion(err)) cerrarSesionLocal(); })
       .finally(() => setListo(true));
   }, []);
 

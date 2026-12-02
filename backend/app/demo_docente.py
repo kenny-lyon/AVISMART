@@ -26,7 +26,7 @@ from pathlib import Path
 
 from .baja_cliente import _consultas
 from .evidencias import carpeta as carpeta_adjuntos
-from .db import DB_PATH, SessionLocal
+from .db import DB_PATH, ES_SQLITE, SessionLocal, engine
 from .logic import evaluar_clima, evaluar_registro, fase_del_dia, peso_esperado, plan_alimento, rango_temperatura
 from .models import (
     AdjuntoLote,
@@ -284,6 +284,10 @@ def _momento(dia: date, hora: int, minuto: int = 0) -> datetime:
 
 
 def _respaldar() -> Path:
+    if not ES_SQLITE:  # PostgreSQL: la copia de seguridad completa (volcado + evidencias)
+        from .respaldo import crear_respaldo
+
+        return crear_respaldo(engine, "antes_demo_docente")
     destino = Path(DB_PATH).parent / "respaldos" / f"avismart_antes_demo_docente_{datetime.now():%Y%m%d_%H%M%S}.db"
     destino.parent.mkdir(exist_ok=True)
     shutil.copy2(DB_PATH, destino)

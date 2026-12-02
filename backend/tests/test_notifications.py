@@ -3,18 +3,17 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.db import Base
 from app.models import Alerta, Galpon, Granja, Lote, Organizacion
 from app.notifications import notificar_alertas
+from tests.motor import motor_prueba
 
 
 class NotificacionesTest(unittest.TestCase):
     def setUp(self):
-        engine = create_engine("sqlite://", poolclass=StaticPool)
+        engine = motor_prueba()
         Base.metadata.create_all(engine)
         self.db = sessionmaker(bind=engine)()
         self.org = Organizacion(nombre="Cliente", estado="ACTIVA", creada_en=datetime.now(), telegram_chat_id="555")

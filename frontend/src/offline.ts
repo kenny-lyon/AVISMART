@@ -62,6 +62,11 @@ export async function conCopia<T>(clave: string, pedir: () => Promise<T>): Promi
   }
 }
 
+/** Guarda una copia de datos que ya llegaron por otro camino (p. ej. el usuario al iniciar sesión). */
+export function guardarCopia<T>(clave: string, datos: T) {
+  escribir(COPIA + clave, { datos, guardada: ahoraLocal() });
+}
+
 // Las copias se borran al cerrar sesión (cerrarSesionLocal en api.ts).
 
 // ------------------------------------------------------------------ registros pendientes de envío

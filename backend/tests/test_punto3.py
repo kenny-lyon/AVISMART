@@ -7,14 +7,13 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_db
 from app.main import app
 from app.models import CierreLote, Galpon, Granja, IntentoLogin, Lote, Organizacion, RegistroDiario, SolicitudContacto, Usuario
 from app.security import hash_password
+from tests.motor import motor_prueba
 
 CLAVE = "ClavePrueba123"
 HOY = date.today()
@@ -23,7 +22,7 @@ HOY = date.today()
 @patch.dict(os.environ, {"AVISMART_PROXIES_CONFIABLES": "testclient", "SMTP_HOST": "", "AVISMART_DEV": "true"})
 class Punto3Test(unittest.TestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        self.engine = motor_prueba()
         self.Session = sessionmaker(bind=self.engine, autoflush=False, autocommit=False)
         Base.metadata.create_all(self.engine)
 

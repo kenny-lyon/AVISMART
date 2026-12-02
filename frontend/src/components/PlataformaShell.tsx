@@ -33,6 +33,7 @@ export default function PlataformaShell({ children }: { children: React.ReactNod
           items: [
             { to: "/plataforma/clientes", label: "Clientes", icono: "clientes" },
             { to: "/plataforma/solicitudes", label: "Solicitudes", icono: "solicitudes", contador: nuevas },
+            { to: "/plataforma/uso", label: "Uso del sistema", icono: "grafico" },
           ],
         },
         { titulo: "Equipo", items: [{ to: "/plataforma/cuentas", label: "Cuentas de plataforma", icono: "cuentas" }] },
