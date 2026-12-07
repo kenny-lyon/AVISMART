@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { api, type Rol } from "../api";
+import { api, num, type Rol } from "../api";
 import { useAuth } from "../auth";
 import AlertasCorreo from "../components/AlertasCorreo";
 import Cuentas from "../components/Cuentas";
 import MiCuenta from "../components/MiCuenta";
+import MiTelegram from "../components/MiTelegram";
 import TelegramCliente from "../components/TelegramCliente";
 import { Campo, PageHeader, Panel, Tabs, mensajeError, useToast } from "../components/ui";
 import { useLote } from "../lote";
@@ -31,10 +32,29 @@ export default function Configuracion() {
   const [pestana, setPestana] = useState(pestanas.some((p) => p.id === pedida) ? pedida! : pestanas[0].id);
   const [umbral, setUmbral] = useState(String(resumen?.umbral_mortalidad_pct ?? 0.4));
   const [guardando, setGuardando] = useState(false);
+  const [meta, setMeta] = useState(String(resumen?.meta_mortalidad_pct ?? 5));
+  const [guardandoMeta, setGuardandoMeta] = useState(false);
 
   useEffect(() => {
-    if (resumen) setUmbral(String(resumen.umbral_mortalidad_pct));
+    if (resumen) {
+      setUmbral(String(resumen.umbral_mortalidad_pct));
+      setMeta(String(resumen.meta_mortalidad_pct));
+    }
   }, [resumen]);
+
+  async function guardarMeta(e: React.FormEvent) {
+    e.preventDefault();
+    setGuardandoMeta(true);
+    try {
+      await api("/meta-mortalidad", { method: "PUT", body: JSON.stringify({ meta_pct: Number(meta) }) });
+      await recargar();
+      avisar("Meta de mortalidad actualizada.");
+    } catch (err) {
+      avisar(mensajeError(err, "No se guardó"), "riesgo");
+    } finally {
+      setGuardandoMeta(false);
+    }
+  }
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
@@ -83,6 +103,7 @@ export default function Configuracion() {
 
       {pestana === "notificaciones" && (
         <div style={{ display: "grid", gap: 16 }}>
+          <MiTelegram />
           <AlertasCorreo />
           {personal && <TelegramCliente />}
         </div>
@@ -104,6 +125,24 @@ export default function Configuracion() {
             </button>
           </form>
         </Panel>
+      )}
+
+      {pestana === "parametros" && veUmbral && (
+        <div style={{ marginTop: 16 }}>
+          <Panel titulo="Meta de mortalidad a la saca" descripcion="La mortalidad por edad se compara con el promedio de los lotes cerrados de cada granja. Mientras una granja no los tenga, se usa esta meta.">
+            <form onSubmit={guardarMeta} style={{ maxWidth: 460 }}>
+              <Campo
+                label="Mortalidad esperada al día de la saca (%)"
+                ayuda={`Se reparte por semanas como suele pasar en engorde: cerca del 30 % de las bajas en la primera semana y otra subida al final. Con ${meta || 0} %, se esperan unos ${num(Number(meta || 0) * 0.3, 2)} % al día 7.`}
+              >
+                <input type="number" min="1" max="15" step="0.5" inputMode="decimal" value={meta} onChange={(e) => setMeta(valorCampo(e))} required />
+              </Campo>
+              <button className="btn" type="submit" disabled={guardandoMeta} style={{ marginTop: 16 }}>
+                {guardandoMeta ? "Guardando…" : "Guardar meta"}
+              </button>
+            </form>
+          </Panel>
+        </div>
       )}
     </>
   );

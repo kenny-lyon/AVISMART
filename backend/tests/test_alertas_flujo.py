@@ -33,12 +33,13 @@ class AlertasFlujoTest(unittest.TestCase):
         self.assertEqual(estado, {ayer.isoformat(): "ATENDIDA", hoy.isoformat(): "NUEVA"})
 
     def test_la_entrega_de_alimento_cierra_su_alerta_y_el_cierre_del_lote_cierra_las_demas(self):
-        entrega = lambda kg, dias_atras: self.client.post(f"/api/lotes/{self.lote}/inventario/entregas", headers=self.h["prod"], json={  # noqa: E731
+        bodega = self.client.get("/api/bodegas", headers=self.h["prod"]).json()["granjas"][0]["bodegas"][0]["id"]
+        entrega = lambda kg, dias_atras: self.client.post(f"/api/bodegas/{bodega}/ingresos", headers=self.h["prod"], json={  # noqa: E731
             "fecha": (date.today() - timedelta(days=dias_atras)).isoformat(), "fase": "Inicio", "kg": kg})
-        self.assertEqual(entrega(150, 1).status_code, 200)
+        self.assertEqual(entrega(150, 1).status_code, 201)
         self.assertEqual(self.registrar(dias_atras=1, mortalidad=30).status_code, 200)  # 100 kg: quedan 50, medio día
         self.assertEqual([a["estado"] for a in self.alertas("ALIMENTO")], ["NUEVA"])
-        self.assertEqual(entrega(1000, 0).status_code, 200)
+        self.assertEqual(entrega(1000, 0).status_code, 201)
         alimento = self.alertas("ALIMENTO")[0]
         self.assertEqual(alimento["estado"], "ATENDIDA", "llegó alimento para más de 3 días")
         self.assertIn("1,000 kg de Inicio", alimento["observacion"])

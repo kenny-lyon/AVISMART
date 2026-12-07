@@ -1,0 +1,57 @@
+El módulo de control de producción es el corazón de AviSmart. Captura todos los datos del día a día del galpón y los procesa en tiempo real para darte indicadores accionables. Cubre las 4 dimensiones clave de la producción avícola:
+
+Mortalidad: registro por causa, mortalidad acumulada, tasa esperada vs real, alertas automáticas
+Consumo de alimento: kg consumidos por día, consumo por ave, FCR diario y acumulado
+Peso vivo: peso promedio del lote, ganancia diaria de peso (GDP), uniformidad (CV%), comparativa con estándar genético
+Sanidad básica: vacunaciones aplicadas, tratamientos médicos, observaciones del galponero
+Indicadores zootécnicos calculados automáticamente
+Cada vez que registras datos, AviSmart recalcula tus KPIs de producción avícola sin que tengas que hacer una sola fórmula:
+
+FCR (Conversión Alimenticia): kg de alimento / kg de peso vivo, ajustado por mortalidad
+EPEF (Eficiencia Europea Productiva): (peso vivo × viabilidad / FCR × edad) × 100
+GDP (Ganancia Diaria de Peso): gramos/día por ave
+Mortalidad acumulada: % real vs esperado por edad
+Costo por kg producido: integrado con el módulo de costos
+Compatibilidad con líneas genéticas
+AviSmart trae precargados los estándares oficiales de las 4 líneas genéticas más usadas en mundo hispanohablante:
+
+Ross 308: Aviagen — la más usada en Ecuador y Colombia
+Cobb 500: Cobb-Vantress — popular en México y Perú
+Arbor Acres Plus: Aviagen — alternativa robusta
+Hubbard Classic / Premium: Hubbard — para mercados especiales
+Cada lote se compara automáticamente con la curva oficial de su genética. Te dice "estás 4% bajo del estándar Ross 308 día 28" sin que tengas que abrir un manual.
+
+Registro desde el campo (sin internet a veces)
+El galponero registra los datos diarios desde:
+
+Web: en tablet o computadora del galpón
+Telegram: con un mensaje simple ("registro lote 5 mortalidad 12 consumo 145kg") — funciona con señal débil
+Sincronización offline: registros pendientes se suben cuando recupera conexión
+¿Para qué tipo de operación sirve?
+El módulo de producción está optimizado para:
+
+Pollos broiler (engorde)
+Ponedoras comerciales (con curvas de producción de huevo)
+Reproductoras (machos y hembras separados)
+Flujo típico de un día en el galpón
+Así se ve la operación diaria con AviSmart, sin importar el tamaño de la granja:
+
+06:00 — Recorrida matutina: el galponero camina el galpón, cuenta mortalidad acumulada de la noche, observa comportamiento, agua y comedero. Registra la mortalidad por causa (descarte, súbita, ascitis, otras) directamente por Telegram o web.
+07:30 — Reparto de alimento: registra los sacos entregados al galpón. AviSmart calcula automáticamente el consumo acumulado y el FCR proyectado.
+14:00 — Pesaje (días 7, 14, 21, 28, 35, 42): el galponero pesa una muestra estadística de 50-100 aves, registra peso promedio, mínimo, máximo. AviSmart calcula la uniformidad (CV%) y compara con el estándar genético.
+18:00 — Cierre del día: el dueño o supervisor revisa el resumen automático: mortalidad del día, consumo total, FCR acumulado, alertas pendientes y proyección al saque.
+El galponero no necesita "entrar a la computadora". Todo se registra desde su celular en menos de 2 minutos al día.
+
+
+
+¿Funciona si el galponero no sabe usar smartphone?
+Sí. El módulo soporta 3 modos de registro: web (cualquier navegador), Telegram (mensajes simples al bot) y voz por WhatsApp/Telegram (la IA transcribe). Galponeros con experiencia mínima en celular registran sin problema. Quien no tiene celular puede usar el cuaderno físico y el supervisor digitaliza al final del día — toma 5 minutos.
+
+¿Cómo se compara con llevar el control en Excel?
+Excel calcula bien, pero no detecta tendencias, no manda alertas y no compara entre lotes ni granjas. Además, las planillas se corrompen, se sobreescriben y nadie las consulta. AviSmart te da los mismos cálculos automáticos + alertas + comparativas históricas + IA — sin armar fórmulas ni cuidar archivos.
+
+¿Qué pasa si me equivoco al registrar un dato?
+Cualquier registro se puede editar con un clic dentro de las primeras 24 horas. Después queda como histórico — pero puedes hacer una corrección documentada (queda registro de qué se cambió, cuándo y por quién) para mantener trazabilidad ante auditorías.
+
+¿Puedo exportar todos mis datos si me voy?
+Sí. Tus datos son 100% tuyos. Puedes exportar todo en Excel/CSV/PDF en cualquier momento, sin pedir permiso y sin penalizaciones. No hacemos lock-in.

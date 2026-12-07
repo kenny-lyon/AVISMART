@@ -1,1 +1,1 @@
-INFO:     127.0.0.1:59999 - "GET /api/salud HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51251 - "GET /api/sunat HTTP/1.1" 401 Unauthorized

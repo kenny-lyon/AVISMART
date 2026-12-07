@@ -140,7 +140,7 @@ export default function Contacto() {
                   <input name="telefono" type="tel" inputMode="numeric" pattern="9[0-9]{8}" placeholder="Ejm: 987654321"
                     title="Celular de 9 dígitos que empieza con 9" onInput={(e) => { e.currentTarget.value = soloCelular(e.currentTarget.value); }} />
                 </label>
-                <label>Empresa o granja avícola<input name="empresa" maxLength={LARGO_NOMBRE} onInput={alEscribir("lugar")} /></label>
+                <label>Empresa o granja avícola<input name="empresa" maxLength={LARGO_NOMBRE} onInput={alEscribir("empresa")} /></label>
                 <label>País *<input name="pais" value="Perú" readOnly aria-readonly="true" title="Por ahora atendemos solo en Perú" /></label>
                 <label>Número de aves por ciclo
                   <select name="aves" defaultValue=""><option value="">Seleccionar</option><option>Menos de 5 000</option><option>5 000 a 20 000</option></select>

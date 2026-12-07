@@ -72,7 +72,7 @@ def registrar(lote_id: int, body: MedicionIn, db: Session = Depends(get_db), usu
     nuevas = []
     if anterior and anterior.spo2_promedio - body.spo2_promedio >= CAIDA_ALERTA:
         nuevas.append(Alerta(
-            lote_id=lote.id, tipo="SALUD", estado="NUEVA", requiere_veterinario=0, observacion="", creada_en=datetime.now(),
+            lote_id=lote.id, tipo="SALUD", estado="NUEVA", requiere_veterinario=0, observacion="", creada_en=datetime.now(), fecha_ref=body.fecha,
             mensaje=f"Oxígeno en sangre en descenso: {body.spo2_promedio:.1f} % frente a {anterior.spo2_promedio:.1f} % de la medición anterior. "
                     "Riesgo de síndrome ascítico: revisa ventilación y temperatura.",
         ))

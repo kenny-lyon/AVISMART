@@ -38,28 +38,63 @@ export type MuestraPeso =
   | ({ tipo: "INDIVIDUAL"; fecha: string; origen: "MANUAL" | "BALANZA"; por_sexo: { machos?: EstadisticaPeso; hembras?: EstadisticaPeso } | null } & EstadisticaPeso)
   | { tipo: "GRUPO"; fecha: string; aves: number; promedio: number; grupos: { aves: number; kg: number }[] };
 
+/** Alimento por tipo en una bodega: ingresado + ajustes de conteo − consumido por los galpones. */
+export type FaseBodega = { fase: string; ingresado_kg: number; consumido_kg: number; ajuste_kg: number; existencias_kg: number; sacos: number | null };
+
+/** Bodega de la que saca el galpón del lote (para el panel y el registro del día). */
 export type InventarioResumen = {
-  desde: string;
-  recibido_kg: number;
-  consumido_kg: number;
+  bodega: { id: number; nombre: string; kg_por_saco: number };
   existencias_kg: number;
+  sacos: number | null;
   consumo_diario_kg: number | null;
   alcanza_dias: number | null;
   dias_aviso: number;
-  por_fase: { fase: string; recibido_kg: number; consumido_kg: number; existencias_kg: number }[];
-  sin_tipo_kg: number;
-  costo_total: number | null;
-  entregas_sin_costo: number;
+  por_fase: FaseBodega[];
+  desde: string | null;
+  con_movimientos: boolean;
 };
 
-export type EntregaAlimento = {
-  id: number; fecha: string; fase: string; kg: number; costo_total: number | null; proveedor: string; guia: string; usuario: string;
+export type MovimientoBodega = {
+  id: number; tipo: "INGRESO" | "AJUSTE"; fecha: string; fase: string; kg: number; sacos: number | null;
+  costo_total: number | null; proveedor: string; guia: string; detalle: string; usuario: string;
 };
 
-export type Inventario = {
-  activo: boolean; fases: string[]; resumen: InventarioResumen | null; entregas: EntregaAlimento[];
-  /** Alimento que sobró en el lote anterior del galpón y se puede pasar a este (sin costo). */
-  sobrante?: { lote_id: number; lote: string; kg: number; por_fase: { fase: string; kg: number }[] } | null;
+export type Bodega = {
+  id: number; nombre: string; tipo: "SACOS" | "SILO"; kg_por_saco: number; capacidad_kg: number | null; activa: boolean;
+  galpones: { id: number; nombre: string }[];
+  existencias_kg: number; sacos: number | null; consumo_diario_kg: number | null; alcanza_dias: number | null; dias_aviso: number;
+  por_fase: FaseBodega[]; sin_tipo_kg: number; merma_kg: number; valor: number | null; desde: string | null; con_movimientos: boolean;
+  movimientos: MovimientoBodega[];
+};
+
+export type Bodegas = {
+  fases: string[];
+  granjas: { id: number; nombre: string; galpones: { id: number; nombre: string }[]; bodegas: Bodega[] }[];
+};
+
+export type GastoLote = { id: number; fecha: string; categoria: string; categoria_nombre: string; monto: number; detalle: string };
+
+/** Costos del lote durante la campaña (solo el productor). */
+export type CostosLote = {
+  categorias: { codigo: string; nombre: string }[];
+  gastos: GastoLote[];
+  pollitos: number | null;
+  alimento: { costo: number | null; kg: number; kg_sin_precio: number; precio_kg: number | null };
+  por_categoria: { codigo: string; nombre: string; monto: number }[];
+  total: number;
+  dia_vida: number;
+  aves_vivas: number;
+  peso_actual_g: number;
+  kg_vivos: number;
+  costo_kg_vivo: number | null;
+  motivo: string | null;
+  faltan: string[];
+  proyeccion: {
+    edad_saca: number; dias_restantes: number; kg_saca: number; alimento_extra_kg: number;
+    costo_total: number; costo_kg: number | null; fcr_usado: number;
+  } | null;
+  precio_referencia: number | null;
+  para_cierre: { pollitos: number | null; alimento: number | null; sanidad: number; otros: number };
 };
 
 export type Balanza = {
@@ -88,6 +123,17 @@ export type Prediccion =
       aves_finales: number;
       dias_usados: number;
       confianza: "baja" | "media";
+      /** FCR proyectado a la saca; null si la línea no tiene tabla o aún no hay consumo para proyectar. */
+      conversion: {
+        fcr_ajustado: number;
+        fcr: number;
+        alimento_total_kg: number;
+        alimento_restante_kg: number;
+        /** Cuánto come el lote frente al manual en los últimos días (+ = más). */
+        consumo_vs_manual_pct: number;
+        /** En la base del manual (consumo acumulado por ave ÷ peso vivo); null si faltan días de registro. */
+        manual: { fcr_lote: number; fcr_manual: number; diferencia_pct: number } | null;
+      } | null;
     };
 
 /** «hace 3 min», «hace 2 h», «hace 4 días». */
@@ -108,6 +154,8 @@ export type Granja = {
   distrito: string | null;
   latitud: number | null;
   longitud: number | null;
+  /** Registro o autorización sanitaria de la granja ante SENASA. */
+  registro_senasa?: string | null;
   galpones: Galpon[];
 };
 
@@ -171,13 +219,15 @@ export type CierreLote = {
 };
 
 export type Resumen = {
-  organizacion: { id: number; nombre: string };
+  organizacion: { id: number; nombre: string; ruc?: string | null };
   granja: { id: number; nombre: string; ubicacion: string } | null;
   granjas: Granja[];
   galpones: Galpon[];
   lotes: Lote[];
   /** % de las aves vivas que, muertas en un día, disparan la alerta de salud. */
   umbral_mortalidad_pct: number;
+  /** % de mortalidad a la saca que se espera mientras la granja no tenga lotes cerrados para comparar. */
+  meta_mortalidad_pct: number;
 };
 
 export type Alerta = {
@@ -202,6 +252,8 @@ export type TelegramEstado = {
   canal: string;
   configurado: boolean;
   chat_configurado: boolean;
+  bot_usuario?: string | null;
+  chat_nombre?: string | null;
 };
 
 export type SolicitudContacto = {
@@ -228,6 +280,89 @@ export type SolicitudContacto = {
   motivo_sospecha: string | null;
 };
 
+/** Un día del registro, tal como lo muestra la tabla «Últimos días». */
+export type RegistroDia = {
+  id: number;
+  fecha: string;
+  mortalidad: number;
+  descartadas: number;
+  alimento_kg: number;
+  /** Si se anotó en sacos. */
+  alimento_sacos?: number | null;
+  agua_l: number;
+  /** null = ese día no se pesó. */
+  peso_muestra_g: number | null;
+  /** El peso sale de una muestra ave por ave: no se corrige a mano. */
+  con_muestra: boolean;
+  /** FCR ajustado acumulado a ese día (solo los días pesados). */
+  fcr: number | null;
+  // Dictamen del veterinario sobre las bajas del día: NORMAL, VISITA o BROTE.
+  revision: string | null;
+  /** Hasta cuándo se corrige sin trámite (24 h desde que se guardó). */
+  plazo_correccion: string;
+  /** Cuántas veces se corrigió. */
+  correcciones: number;
+};
+
+export type CorreccionRegistro = {
+  id: number;
+  creada_en: string;
+  usuario: string;
+  rol: string | null;
+  motivo: string;
+  fuera_de_plazo: boolean;
+  cambios: { campo: string; nombre: string; antes: number | null; despues: number | null }[];
+};
+
+/** Indicadores del lote frente al manual de su línea genética (misma base de cálculo que el manual). */
+export type EstandarLinea =
+  | { disponible: false; linea: string; motivo: string }
+  | {
+      disponible: true;
+      linea: string;
+      fuente: string;
+      avisos: string[];
+      filas: {
+        clave: "peso" | "ganancia" | "consumo_diario" | "consumo_acumulado" | "fcr";
+        nombre: string;
+        detalle: string;
+        unidad: string;
+        /** Qué dirección es buena: más alto, más bajo o ninguna (el consumo se lee junto con el peso). */
+        mejor: "alto" | "bajo" | null;
+        real: number;
+        estandar: number;
+        diferencia_pct: number;
+      }[];
+    };
+
+/** Mortalidad real frente a la esperada por edad: historial de la granja o, sin él, la meta del veterinario. */
+export type MortalidadEdad =
+  | { disponible: false; meta_pct: number; motivo: string }
+  | {
+      disponible: true;
+      fuente: "HISTORIAL" | "META";
+      texto_fuente: string;
+      /** Lotes cerrados que respaldan el valor del último día (0 = meta). */
+      lotes: number;
+      meta_pct: number;
+      dia: number;
+      real_pct: number;
+      esperada_pct: number;
+      /** Real − esperada, en puntos porcentuales. */
+      diferencia_pp: number;
+      semanas: {
+        semana: number; desde: number; hasta: number;
+        real_pct: number; esperada_pct: number; real_acum_pct: number; esperada_acum_pct: number; lotes: number;
+      }[];
+    };
+
+/** Aves muertas del lote por causa (la confirmada o, mientras espera las pruebas, la probable). */
+export type PorCausa = {
+  total: number;
+  sin_dictamen: number;
+  causas: { causa: string; aves: number; dias: number; pct: number; confirmadas: number; probables: number }[];
+};
+
 export type Panel = {
   lote: Lote;
   dia_vida: number;
@@ -238,7 +373,13 @@ export type Panel = {
   peso_actual_g: number;
   peso_esperado_g: number;
   ganancia_diaria_g: number;
+  /** Común: el alimento de las aves que murieron cuenta como perdido. Es el que usa el EPEF. */
   fcr: number | null;
+  /** Ajustado por mortalidad: suma lo que habían ganado las aves que murieron. Es el principal. */
+  fcr_ajustado: number | null;
+  kg_aves_muertas: number;
+  /** FCR ajustado de los últimos 7 días (alimento y ganancia de la semana). */
+  fcr_semana: number | null;
   epef: number | null;
   temp_min: number;
   temp_max: number;
@@ -261,6 +402,9 @@ export type Panel = {
   balanza: Balanza | null;
   inventario: InventarioResumen | null;
   prediccion: Prediccion | null;
+  estandar: EstandarLinea;
+  mortalidad: MortalidadEdad;
+  bajas_por_causa: PorCausa;
   lectura: {
     co2_ppm: number | null;
     nh3_ppm: number | null;
@@ -272,17 +416,7 @@ export type Panel = {
     humedad_exterior: number | null;
   } | null;
   serie:{ dia: number; esperado: number; peso: number | null; mortalidad: number | null }[];
-  registros: {
-    id: number;
-    fecha: string;
-    mortalidad: number;
-    alimento_kg: number;
-    agua_l: number;
-    /** null = ese día no se pesó. */
-    peso_muestra_g: number | null;
-    // Dictamen del veterinario sobre las bajas del día: NORMAL, VISITA o BROTE.
-    revision: string | null;
-  }[];
+  registros: RegistroDia[];
   carencias: {
     id: number;
     medicamento: string;

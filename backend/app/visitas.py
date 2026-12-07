@@ -176,10 +176,13 @@ def _nombres(db: Session, ids: set[int]) -> dict:
     return {u.id: u.nombre for u in db.query(Usuario).filter(Usuario.id.in_(ids or {0}))}
 
 
-def programar_desde_bajas(db: Session, lote: Lote, veterinario_id: int, fecha: date, detalle: str) -> None:
-    """El dictamen «Requiere visita» de la revisión de bajas deja la visita programada."""
-    db.add(VisitaTecnica(lote_id=lote.id, veterinario_id=veterinario_id, fecha=fecha, estado="PROGRAMADA", motivo="BAJAS",
-                         motivo_detalle=detalle, creada_en=datetime.now()))
+def programar_desde_bajas(db: Session, lote: Lote, veterinario_id: int, fecha: date, detalle: str) -> VisitaTecnica:
+    """El dictamen «Requiere visita» de la revisión de bajas deja la visita programada (con su informe se confirma la causa)."""
+    visita = VisitaTecnica(lote_id=lote.id, veterinario_id=veterinario_id, fecha=fecha, estado="PROGRAMADA", motivo="BAJAS",
+                           motivo_detalle=detalle, creada_en=datetime.now())
+    db.add(visita)
+    db.flush()
+    return visita
 
 
 def _cargar(db: Session, visita_id: int, usuario: Usuario) -> tuple[VisitaTecnica, Lote]:

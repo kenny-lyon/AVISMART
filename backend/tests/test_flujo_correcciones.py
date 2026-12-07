@@ -17,18 +17,21 @@ class FlujoCorreccionesTest(unittest.TestCase):
     def panel(self):
         return self.client.get(f"/api/lotes/{self.lote}/panel", headers=self.h["prod"]).json()
 
-    def test_el_peso_se_pide_solo_si_el_lote_lleva_una_semana_sin_pesarse(self):
+    def test_el_peso_es_obligatorio_cada_dia_y_da_el_fcr_diario(self):
         sin_peso = {"peso_muestra_g": None}
-        r = self.registrar(dias_atras=2, **sin_peso)
-        self.assertEqual(r.status_code, 400, "18 días desde el ingreso sin ningún pesaje")
-        self.assertIn("días sin pesarse", r.json()["detail"])
-        self.assertEqual(self.registrar(dias_atras=2).status_code, 200)
-        self.assertEqual(self.registrar(dias_atras=1, **sin_peso).status_code, 200)
-        self.assertEqual(self.registrar(dias_atras=0, **sin_peso).status_code, 200)
+        self.assertEqual(self.registrar(dias_atras=20, **sin_peso).status_code, 200, "el día de llegada no se pesa")
+        for atras in (2, 1, 0):
+            r = self.registrar(dias_atras=atras, **sin_peso)
+            self.assertEqual(r.status_code, 400, f"día {20 - atras} sin peso")
+            self.assertIn("el pesaje es diario", r.json()["detail"])
+            self.assertEqual(self.registrar(dias_atras=atras).status_code, 200)
         p = self.panel()
-        self.assertEqual(p["peso_actual_g"], round(peso_esperado(18, "Cobb 500"), 1), "el último día pesado")
-        self.assertEqual([r["peso_muestra_g"] for r in p["registros"]], [None, None, round(peso_esperado(18, "Cobb 500"), 1)])
-        self.assertIsNotNone(p["fcr"])
+        self.assertEqual(p["peso_actual_g"], round(peso_esperado(20, "Cobb 500"), 1))
+        pesados = [r for r in p["registros"] if r["peso_muestra_g"]]
+        self.assertEqual(len(pesados), 3)
+        self.assertTrue(all(r["fcr"] for r in pesados), "cada día pesado tiene su conversión acumulada")
+        self.assertEqual(pesados[0]["fcr"], p["fcr_ajustado"], "la del último día es la del panel")
+        self.assertIsNotNone(p["fcr_semana"])
 
     def test_umbral_en_porcentaje_de_las_aves_vivas(self):
         p = self.panel()
@@ -94,31 +97,14 @@ class FlujoCorreccionesTest(unittest.TestCase):
         self.assertEqual(clima(None).status_code, 200, "sin hora = ahora")
 
     def test_una_sola_alerta_de_alimento_con_los_numeros_al_dia(self):
-        self.client.post(f"/api/lotes/{self.lote}/inventario/entregas", headers=self.h["prod"], json={
+        bodega = self.client.get("/api/bodegas", headers=self.h["prod"]).json()["granjas"][0]["bodegas"][0]["id"]
+        self.client.post(f"/api/bodegas/{bodega}/ingresos", headers=self.h["prod"], json={
             "fecha": (date.today() - timedelta(days=2)).isoformat(), "fase": "Inicio", "kg": 150})
         self.assertEqual(self.registrar(dias_atras=2).json()["alertas"][-1]["tipo"], "ALIMENTO")
         self.assertEqual([a["tipo"] for a in self.registrar(dias_atras=1).json()["alertas"]], [], "no se repite")
         alimento = [a for a in self.client.get("/api/alertas", headers=self.h["prod"]).json() if a["tipo"] == "ALIMENTO"]
         self.assertEqual(len(alimento), 1)
         self.assertIn("agotado", alimento[0]["mensaje"], "se actualizó: ya se anotó más consumo que lo recibido")
-
-    def test_el_sobrante_de_alimento_pasa_al_lote_siguiente_del_galpon(self):
-        self.client.post(f"/api/lotes/{self.lote}/inventario/entregas", headers=self.h["prod"], json={
-            "fecha": date.today().isoformat(), "fase": "Inicio", "kg": 1000, "costo_total": 2400})
-        self.assertEqual(self.registrar(dias_atras=0).status_code, 200)  # consume 100 kg
-        r = self.client.post(f"/api/lotes/{self.lote}/cerrar", headers=self.h["prod"], json={
-            "fecha_cierre": date.today().isoformat(), "aves_vendidas": 2900, "peso_total_kg": 5800, "precio_venta_kg": 6, "costo_pollitos": 6900,
-            "costo_alimento": 2400, "costo_sanidad": 500, "otros_costos": 100})
-        self.assertEqual(r.status_code, 200, r.text)
-        nuevo = self.client.post("/api/lotes", headers=self.h["prod"], json={
-            "galpon_id": self.galpon, "linea": "Ross 308", "fecha_ingreso": date.today().isoformat(), "proveedor": "San Fernando",
-            "cantidad_recibida": 3000, "descarte_llegada": 0, "peso_llegada_g": 42, "precio_pollito": 2.3, "peso_objetivo_g": 3000,
-            "edad_saca_dias": 42, "adjuntos": [guia(self.client, self.h["prod"])]}).json()["id"]
-        inv = self.client.get(f"/api/lotes/{nuevo}/inventario", headers=self.h["prod"]).json()
-        self.assertEqual((inv["sobrante"]["kg"], inv["sobrante"]["por_fase"]), (900, [{"fase": "Inicio", "kg": 900}]))
-        inv = self.client.post(f"/api/lotes/{nuevo}/inventario/sobrante", headers=self.h["prod"]).json()
-        self.assertEqual((inv["resumen"]["recibido_kg"], inv["resumen"]["costo_total"], inv["sobrante"]), (900, 0, None), "sin costo y una sola vez")
-        self.assertEqual(self.client.post(f"/api/lotes/{nuevo}/inventario/sobrante", headers=self.h["prod"]).status_code, 400)
 
     def test_nombres_con_abreviatura(self):
         r = self.client.post("/api/usuarios", headers=self.h["prod"], json={"nombre": "Dra. Ana Pérez", "email": "ana.perez@c.pe", "rol": "VETERINARIO"})

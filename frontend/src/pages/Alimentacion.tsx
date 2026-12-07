@@ -81,7 +81,7 @@ export default function Alimentacion() {
     <>
       <PageHeader
         titulo="Alimentación"
-        descripcion="Plan de alimento por fases del lote e inventario. El plan lo define el médico veterinario; el registro del día anota el alimento que se dio."
+        descripcion="Plan de alimento por fases del lote y lo que queda en la bodega. El plan lo define el médico veterinario; el registro del día anota el alimento que se dio."
         acciones={
           puedeVariar && (
             <button className="btn primario" type="button" onClick={abrir}>
@@ -123,7 +123,7 @@ export default function Alimentacion() {
         </div>
       </Panel>
 
-      {loteId && lote && <InventarioAlimento loteId={loteId} faseActual={datos.fase_actual ?? undefined} fechaIngreso={lote.fecha_ingreso} />}
+      {loteId && lote && <InventarioAlimento loteId={loteId} faseActual={datos.fase_actual ?? undefined} />}
 
       <Panel titulo="Variaciones del plan" descripcion="Cada cambio del veterinario queda registrado con su motivo." sinPadding>
         {datos.cambios.length === 0 ? (

@@ -1,76 +1,36 @@
 import math
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import catalogo
-from .models import Alerta, Configuracion, FaseAlimento, Galpon, Granja, LecturaAmbiental, Lote, RegistroDiario, RevisionBajas, Tratamiento, Vacunacion
+from . import catalogo, estandares
+from .models import Alerta, Configuracion, CorreccionRegistro, FaseAlimento, Galpon, Granja, LecturaAmbiental, Lote, RegistroDiario, RevisionBajas, Tratamiento, Vacunacion
 
-CURVAS = {
-    # Peso vivo objetivo (g) de aves mixtas (as-hatched), según el manual de cada línea.
-    # Ross 308 y Cobb 500: objetivos 2022.
-    "Ross 308": [
-        (0, 44),
-        (7, 213),
-        (14, 533),
-        (21, 1012),
-        (28, 1616),
-        (35, 2296),
-        (42, 2998),
-        (49, 3681),
-    ],
-    "Cobb 500": [
-        (0, 42),
-        (7, 202),
-        (14, 570),
-        (21, 1116),
-        (28, 1783),
-        (35, 2521),
-        (42, 3278),
-        (49, 4001),
-    ],
-    # Hubbard Efficiency Plus: objetivos 2023 (la tabla oficial viene en libras; convertida a gramos).
-    "Hubbard": [
-        (0, 44),
-        (7, 216),
-        (14, 542),
-        (21, 1035),
-        (28, 1647),
-        (35, 2330),
-        (42, 3028),
-        (49, 3704),
-    ],
-    # Arbor Acres Plus: objetivos Aviagen 2022.
-    "Arbor Acres": [
-        (0, 44),
-        (7, 209),
-        (14, 527),
-        (21, 1006),
-        (28, 1611),
-        (35, 2287),
-        (42, 2981),
-        (49, 3649),
-    ],
-}
+# Curva de peso de cada línea: la tabla diaria del manual (ver estandares.py). Estos puntos semanales son para el gráfico.
+CURVAS = {linea: [(d, t[d][0]) for d in range(0, estandares.ULTIMO_DIA + 1, 7)] for linea, t in estandares.TABLAS.items()}
 LINEAS = tuple(CURVAS)
 # Nombres antiguos de las líneas (lotes registrados antes).
-ALIAS_LINEA = {"Ross": "Ross 308", "Cobb": "Cobb 500"}
+ALIAS_LINEA = estandares.ALIAS
 
 
 def normalizar_linea(linea: str) -> str:
-    return ALIAS_LINEA.get(linea.strip(), linea.strip())
+    return estandares.normalizar(linea)
 
 
 def peso_esperado(dia: int, linea: str = "Ross 308") -> float:
-    curva = CURVAS.get(normalizar_linea(linea), CURVAS["Ross 308"])
-    dia = max(0, dia)
-    if dia >= curva[-1][0]:
-        return float(curva[-1][1])
-    for (d0, p0), (d1, p1) in zip(curva, curva[1:]):
-        if d0 <= dia <= d1:
-            t = (dia - d0) / (d1 - d0)
-            return p0 + (p1 - p0) * t
-    return 42.0
+    """Peso del manual de la línea a esa edad (las líneas sin tabla usan la de Ross 308)."""
+    valor = estandares.peso(linea, dia)
+    return valor if valor is not None else estandares.peso("Ross 308", dia)
+
+
+HORAS_CORRECCION = 24
+
+
+def plazo_correccion(registro: RegistroDiario) -> datetime:
+    """Hasta cuándo se corrige un registro sin trámite: 24 h desde que se guardó (los anteriores a esta regla no
+    guardaron la hora: desde el fin de su día)."""
+    return (registro.creado_en or datetime.combine(registro.fecha, time(23, 59))) + timedelta(hours=HORAS_CORRECCION)
 
 
 def dia_vida(lote: Lote, hoy: date | None = None) -> int:
@@ -263,6 +223,68 @@ def evaluar_clima(db: Session, lote: Lote, lectura: LecturaAmbiental) -> list[Al
     return nuevas
 
 
+def _peso_estimado(puntos: list[tuple[int, float]], dia: int) -> float:
+    """Peso de un ave a esa edad, interpolado entre el peso de llegada y los pesajes del lote."""
+    for (d0, p0), (d1, p1) in zip(puntos, puntos[1:]):
+        if d0 <= dia <= d1:
+            return p0 if d1 == d0 else p0 + (p1 - p0) * (dia - d0) / (d1 - d0)
+    return puntos[-1][1]
+
+
+def conversion_del_lote(lote: Lote, registros: list[RegistroDiario], peso_inicial: float) -> dict:
+    """Conversión alimenticia al día del último pesaje, con el alimento y las aves de ese mismo día.
+
+    - FCR común: alimento ÷ kg que ganaron las aves vivas. El alimento que comieron las que murieron cuenta como perdido.
+    - FCR ajustado por mortalidad: alimento ÷ (kg ganados por las vivas + kg que habían ganado las que murieron). El
+      peso de cada baja se estima con los pesajes del lote al día en que murió. Mide cuánto aprovechan el alimento las
+      aves, sin mezclarlo con la mortalidad."""
+    regs = sorted(registros, key=lambda r: r.fecha)
+    pesados = [r for r in regs if r.peso_muestra_g]
+    vacio = {"fcr": None, "fcr_ajustado": None, "aves": lote.poblacion_inicial - sum(r.mortalidad for r in regs), "kg_muertas": 0.0}
+    if not pesados:
+        return vacio
+    ultimo = pesados[-1]
+    hasta = [r for r in regs if r.fecha <= ultimo.fecha]
+    edad = lambda r: (r.fecha - lote.fecha_ingreso).days  # noqa: E731
+    aves = max(lote.poblacion_inicial - sum(r.mortalidad for r in hasta), 0)
+    alimento = sum(r.alimento_kg for r in hasta)
+    kg_vivas = aves * max(ultimo.peso_muestra_g - peso_inicial, 0) / 1000
+    puntos = [(0, peso_inicial)] + [(edad(r), r.peso_muestra_g) for r in pesados]
+    kg_muertas = sum(r.mortalidad * max(_peso_estimado(puntos, edad(r)) - peso_inicial, 0) for r in hasta) / 1000
+    if kg_vivas <= 0:
+        return {**vacio, "aves": aves}
+    return {"fcr": alimento / kg_vivas, "fcr_ajustado": alimento / (kg_vivas + kg_muertas), "aves": aves, "kg_muertas": kg_muertas}
+
+
+DIAS_FCR_SEMANA = 7
+
+
+def conversion_ultima_semana(lote: Lote, registros: list[RegistroDiario], peso_inicial: float) -> float | None:
+    """FCR ajustado por mortalidad de los últimos 7 días: alimento de la semana ÷ kg ganados en la semana.
+
+    Se mide entre el último pesaje y el pesaje de 7 días antes (o la llegada). Un FCR de un solo día no sirve: una
+    diferencia de pocos gramos en la muestra lo dispara; en una semana ese error se diluye."""
+    regs = sorted(registros, key=lambda r: r.fecha)
+    pesados = [r for r in regs if r.peso_muestra_g]
+    if not pesados:
+        return None
+    ultimo = pesados[-1]
+    limite = ultimo.fecha - timedelta(days=DIAS_FCR_SEMANA)
+    previos = [r for r in pesados if r.fecha <= limite]
+    desde, peso_desde = (previos[-1].fecha, previos[-1].peso_muestra_g) if previos else (lote.fecha_ingreso, peso_inicial)
+    if (ultimo.fecha - desde).days < DIAS_FCR_SEMANA:
+        return None  # el lote aún no cumple una semana
+    semana = [r for r in regs if desde < r.fecha <= ultimo.fecha]
+    edad = lambda r: (r.fecha - lote.fecha_ingreso).days  # noqa: E731
+    aves = max(lote.poblacion_inicial - sum(r.mortalidad for r in regs if r.fecha <= ultimo.fecha), 0)
+    puntos = [(0, peso_inicial)] + [(edad(r), r.peso_muestra_g) for r in pesados]
+    kg = aves * (ultimo.peso_muestra_g - peso_desde) / 1000
+    kg += sum(r.mortalidad * max(_peso_estimado(puntos, edad(r)) - peso_desde, 0) for r in semana) / 1000
+    if kg <= 0:
+        return None
+    return sum(r.alimento_kg for r in semana) / kg
+
+
 def indicadores(db: Session, lote: Lote) -> dict:
     registros = (
         db.query(RegistroDiario)
@@ -272,6 +294,10 @@ def indicadores(db: Session, lote: Lote) -> dict:
     )
     # Dictamen del veterinario sobre las bajas de cada día (para la tabla «Últimos días»).
     revisiones = {v.registro_id: v.dictamen for v in db.query(RevisionBajas).filter(RevisionBajas.lote_id == lote.id)}
+    correcciones = dict(
+        db.query(CorreccionRegistro.registro_id, func.count(CorreccionRegistro.id))
+        .filter(CorreccionRegistro.lote_id == lote.id).group_by(CorreccionRegistro.registro_id).all()
+    )
     muertes = sum(r.mortalidad for r in registros)
     aves = max(lote.poblacion_inicial - muertes, 0)
     mortalidad_pct = (muertes / lote.poblacion_inicial * 100) if lote.poblacion_inicial else 0
@@ -286,13 +312,20 @@ def indicadores(db: Session, lote: Lote) -> dict:
     dia_peso = (ultimo.fecha - lote.fecha_ingreso).days if ultimo else dia
     esperado = peso_esperado(dia, lote.linea)
     ganancia_g = peso_actual - peso_inicial
-    biomasa_kg = aves * max(ganancia_g, 0) / 1000
-    alimento_al_pesar = sum(r.alimento_kg for r in registros if ultimo is None or r.fecha <= ultimo.fecha)
-    fcr = (alimento_al_pesar / biomasa_kg) if biomasa_kg > 0 else None
+    conversion = conversion_del_lote(lote, registros, peso_inicial)
+    fcr, fcr_ajustado = conversion["fcr"], conversion["fcr_ajustado"]
+    fcr_semana = conversion_ultima_semana(lote, registros, peso_inicial)
+    # FCR diario: la conversión acumulada (ajustada) al día de cada registro pesado.
+    fcr_por_registro = {}
+    for i, r in enumerate(registros[-8:], start=max(len(registros) - 8, 0)):
+        if r.peso_muestra_g:
+            valor = conversion_del_lote(lote, registros[: i + 1], peso_inicial)["fcr_ajustado"]
+            fcr_por_registro[r.id] = round(valor, 2) if valor else None
     ganancia_diaria = (ganancia_g / dia_peso) if dia_peso else 0
     epef = None
+    # El EPEF usa el FCR común (la fórmula estándar): la mortalidad ya entra por la viabilidad.
     if fcr and dia_peso and fcr > 0:
-        viabilidad = (aves / lote.poblacion_inicial * 100) if lote.poblacion_inicial else 0
+        viabilidad = (conversion["aves"] / lote.poblacion_inicial * 100) if lote.poblacion_inicial else 0
         epef = (viabilidad * (peso_actual / 1000)) / (dia_peso * fcr) * 100
 
     serie = []
@@ -334,6 +367,9 @@ def indicadores(db: Session, lote: Lote) -> dict:
         "peso_esperado_g": round(esperado, 1),
         "ganancia_diaria_g": round(ganancia_diaria, 1),
         "fcr": round(fcr, 2) if fcr else None,
+        "fcr_ajustado": round(fcr_ajustado, 2) if fcr_ajustado else None,
+        "kg_aves_muertas": round(conversion["kg_muertas"], 1),
+        "fcr_semana": round(fcr_semana, 2) if fcr_semana else None,
         "epef": round(epef, 1) if epef else None,
         "temp_min": tmin,
         "temp_max": tmax,
@@ -359,9 +395,16 @@ def indicadores(db: Session, lote: Lote) -> dict:
                 "fecha": r.fecha.isoformat(),
                 "mortalidad": r.mortalidad,
                 "alimento_kg": r.alimento_kg,
+                "alimento_sacos": r.alimento_sacos,
                 "agua_l": r.agua_l,
                 "peso_muestra_g": r.peso_muestra_g or None,
+                "descartadas": r.descartadas or 0,
+                "con_muestra": bool(r.muestra_pesos),
+                "fcr": fcr_por_registro.get(r.id),
                 "revision": revisiones.get(r.id),
+                # Corrección: hasta cuándo sin trámite (24 h) y cuántas veces se corrigió.
+                "plazo_correccion": plazo_correccion(r).isoformat(timespec="minutes"),
+                "correcciones": correcciones.get(r.id, 0),
             }
             for r in reversed(registros[-8:])
         ],

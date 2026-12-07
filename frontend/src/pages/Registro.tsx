@@ -8,7 +8,7 @@ import { EVENTO, agregarPendiente, conCopia, pendientes, sinConexion } from "../
 import { valorCampo } from "../textos";
 import { ZonaEvidencia, type Adjunto, type Seccion as SeccionEvidencia } from "../components/Evidencias";
 
-const VACIO = { mortalidad: "", descartadas: "", alimento: "", agua: "", peso: "", luz: "", pesos: "", machos: "", hembras: "" };
+const VACIO = { mortalidad: "", descartadas: "", alimento: "", sacos: "", agua: "", peso: "", luz: "", pesos: "", machos: "", hembras: "" };
 
 type Modo = "PROMEDIO" | "GRUPO" | "INDIVIDUAL" | "SEXO" | "BALANZA";
 type Grupo = { aves: string; kg: string };
@@ -58,12 +58,14 @@ export default function Registro() {
   const [datos, setDatos] = useState(VACIO);
   // Vacío = el que indica el plan para hoy.
   const [fase, setFase] = useState("");
+  // En el galpón el alimento se cuenta en sacos; se puede cambiar a kilos.
+  const [enSacos, setEnSacos] = useState(true);
   const [modo, setModo] = useState<Modo>("PROMEDIO");
   const [grupos, setGrupos] = useState<Grupo[]>([{ aves: "", kg: "" }]);
   const [balanzaDia, setBalanzaDia] = useState<Balanza | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [resultado, setResultado] = useState<{ fecha: string; alertas: { mensaje: string; tipo: string }[]; pendiente?: boolean; enviado?: boolean } | null>(null);
+  const [resultado, setResultado] = useState<{ fecha: string; alertas: { mensaje: string; tipo: string }[]; pendiente?: boolean; enviado?: boolean; bajas?: number } | null>(null);
   // Sin señal: fecha de la copia del lote con la que se abrió el formulario.
   const [copia, setCopia] = useState<string | null>(null);
   const { usuario } = useAuth();
@@ -127,10 +129,13 @@ export default function Registro() {
     if (!loteId) return;
     setError("");
     setGuardando(true);
+    const kgSaco = panel?.inventario?.bodega.kg_por_saco;
+    const porSacos = enSacos && kgSaco != null;
     const cuerpo = {
           fecha: dia,
           mortalidad: Number(datos.mortalidad),
-          alimento_kg: Number(datos.alimento),
+          alimento_kg: porSacos ? Math.round(Number(datos.sacos) * kgSaco * 10) / 10 : Number(datos.alimento),
+          alimento_sacos: porSacos ? Number(datos.sacos) : null,
           agua_l: Number(datos.agua),
           peso_muestra_g: calculado ? Math.round(calculado.promedio) : datos.peso === "" ? null : Number(datos.peso),
           fase_alimento: fase || panel?.alimento_hoy?.nombre || "",
@@ -154,7 +159,7 @@ export default function Registro() {
         method: "POST",
         body: JSON.stringify(cuerpo),
       });
-      setResultado({ fecha: dia, alertas: data.alertas });
+      setResultado({ fecha: dia, alertas: data.alertas, bajas: Number(cuerpo.mortalidad) || 0 });
       limpiar();
       avisar(data.alertas.length ? `Registro guardado con ${data.alertas.length} alerta(s).` : "Registro guardado.");
       await Promise.all([recargar(), cargar()]);
@@ -177,11 +182,12 @@ export default function Registro() {
 
   if (!panel) return <p className="muted">{error || "Cargando el lote…"}</p>;
   const anterior = panel.registros[0];
-  // El peso se pide 1 o 2 veces por semana: es obligatorio solo si el lote lleva 7 días sin pesarse (igual que el backend).
+  // El pesaje es diario (igual que el backend): solo el día de llegada puede quedar sin peso.
+  const pesoObligatorio = dia > panel.lote.fecha_ingreso;
   const ultimoPesaje = panel.registros.find((r) => r.peso_muestra_g && r.fecha <= dia);
-  const diasSinPesar = Math.round((Date.parse(dia) - Date.parse(ultimoPesaje?.fecha ?? panel.lote.fecha_ingreso)) / 86_400_000);
-  const pesoObligatorio = diasSinPesar >= 7;
   const cerrado = panel.lote.estado !== "ACTIVO";
+  const kgPorSaco = panel.inventario?.bodega.kg_por_saco ?? null;
+  const usaSacos = enSacos && kgPorSaco != null;
   const set = (k: keyof typeof VACIO) => (e: React.ChangeEvent<HTMLInputElement>) => setDatos({ ...datos, [k]: valorCampo(e) });
   const pendienteDelDia = enCola.some((p) => p.loteId === loteId && p.fecha === dia);
   const yaRegistrado = panel.registros.some((r) => r.fecha === dia) || pendienteDelDia;
@@ -256,6 +262,7 @@ export default function Registro() {
                       {resultado.alertas.length
                         ? resultado.alertas.map((a) => a.mensaje).join(" ")
                         : "Todo dentro de rango."}{" "}
+                      {resultado.bajas ? <><Link to="/bajas?ver=todos">Enviar las bajas al veterinario</Link> · </> : null}
                       <Link to="/panel">Ver panel</Link>
                     </div>
                   </div>
@@ -284,9 +291,25 @@ export default function Registro() {
                       {FASES.map((f) => <option key={f}>{f}</option>)}
                     </select>
                   </Campo>
-                  <Campo label="Alimento (kg)">
-                    <input type="number" min="0" max={Math.floor(panel.aves_vivas * 0.35 + 1)} step="0.1" inputMode="decimal" value={datos.alimento} onChange={set("alimento")} placeholder={anterior ? `Anterior: ${num(anterior.alimento_kg, 1)}` : ""} required />
-                  </Campo>
+                  {usaSacos ? (
+                    <Campo
+                      label={`Alimento (sacos de ${num(kgPorSaco!)} kg)`}
+                      ayuda={<>
+                        {datos.sacos !== "" ? `${num(Number(datos.sacos) * kgPorSaco!, Number.isInteger(Number(datos.sacos) * kgPorSaco!) ? 0 : 1)} kg. ` : `Sale de ${panel.inventario!.bodega.nombre}. Medio saco = 0.5. `}
+                        <button type="button" className="enlace" onClick={() => setEnSacos(false)}>Anotar en kilos</button>
+                      </>}
+                    >
+                      <input type="number" min="0" max={Math.ceil((panel.aves_vivas * 0.35 + 1) / kgPorSaco!)} step="0.5" inputMode="decimal" value={datos.sacos} onChange={set("sacos")}
+                        placeholder={anterior ? `Anterior: ${anterior.alimento_sacos != null ? num(anterior.alimento_sacos, 1) : num(anterior.alimento_kg / kgPorSaco!, 1)}` : ""} required />
+                    </Campo>
+                  ) : (
+                    <Campo
+                      label="Alimento (kg)"
+                      ayuda={kgPorSaco != null ? <button type="button" className="enlace" onClick={() => setEnSacos(true)}>Anotar en sacos</button> : undefined}
+                    >
+                      <input type="number" min="0" max={Math.floor(panel.aves_vivas * 0.35 + 1)} step="0.1" inputMode="decimal" value={datos.alimento} onChange={set("alimento")} placeholder={anterior ? `Anterior: ${num(anterior.alimento_kg, 1)}` : ""} required />
+                    </Campo>
+                  )}
                   <Campo label="Agua (L)" ayuda={panel.agua_medidor_hoy_l != null ? `El medidor del galpón lleva ${num(panel.agua_medidor_hoy_l, 1)} L hoy.` : undefined}>
                     <input type="number" min="0" max={Math.floor(panel.aves_vivas * 0.8 + 1)} step="0.1" inputMode="decimal" value={datos.agua} onChange={set("agua")} placeholder={anterior ? `Anterior: ${num(anterior.agua_l, 1)}` : ""} required />
                   </Campo>
@@ -327,12 +350,12 @@ export default function Registro() {
                     </>
                   )}
                   <Campo
-                    label={pesoObligatorio ? "Peso promedio por ave (g)" : "Peso promedio por ave (g) · opcional hoy"}
+                    label={pesoObligatorio ? "Peso promedio por ave (g)" : "Peso promedio por ave (g) · opcional el día de llegada"}
                     ayuda={calculado
                       ? `${calculado.texto} Para hoy la curva ${panel.lote.linea} espera cerca de ${num(panel.peso_esperado_g)} g.`
                       : pesoObligatorio
-                        ? `El lote lleva ${diasSinPesar} días sin pesarse: anota el peso de hoy. La curva ${panel.lote.linea} espera cerca de ${num(panel.peso_esperado_g)} g.`
-                        : `Pesa 1 o 2 veces por semana; los otros días déjalo vacío. La curva ${panel.lote.linea} espera cerca de ${num(panel.peso_esperado_g)} g.`}
+                        ? `El pesaje es diario: con él se calcula la conversión del día. La curva ${panel.lote.linea} espera cerca de ${num(panel.peso_esperado_g)} g.`
+                        : `El día de llegada puede quedar vacío si ya se anotó el peso de los pollitos al abrir el lote.`}
                   >
                     <input type="number" min="25" max="6000" step="1" inputMode="numeric" value={calculado ? Math.round(calculado.promedio) : datos.peso} onChange={set("peso")} placeholder={`≈ ${Math.round(panel.peso_esperado_g)}`} required={pesoObligatorio} readOnly={!!calculado} />
                   </Campo>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, descargar, fecha, hoyLocal, num, type CierreLote, type Lote, type Panel as PanelLote } from "../api";
+import { api, fecha, hoyLocal, num, type CierreLote, type CostosLote, type Lote, type Panel as PanelLote } from "../api";
 import { useAuth } from "../auth";
+import { DescargasLote, ExportarTodo } from "../components/Descargas";
 import { Campo, DrawerForm, Estado, Icon, PageHeader, Panel, Seccion, Tabs, Vacio, mensajeError, useToast, Ayuda } from "../components/ui";
 import { useLote } from "../lote";
 import { LARGO_GUIA, LARGO_NOMBRE, limpiarTexto, valorCampo, textoDe } from "../textos";
@@ -91,6 +92,7 @@ export default function Lotes() {
   const setR = (k: keyof typeof RECEPCION_VACIA) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setRecepcion({ ...recepcion, [k]: valorCampo(e) });
   const puedeGestionar = usuario?.rol === "PRODUCTOR";
+  const [descargando, setDescargando] = useState<Lote | null>(null);
   const visibles = filtro === "TODOS" ? lotes : lotes.filter((l) => l.estado === filtro);
 
   const curvaLinea = catalogo?.lineas.find((l) => l.nombre === linea)?.curva;
@@ -168,14 +170,18 @@ export default function Lotes() {
     setVivas(null);
     setCerrando(lote);
     try {
-      const panel = await api<PanelLote>(`/lotes/${lote.id}/panel`);
+      const [panel, costos] = await Promise.all([api<PanelLote>(`/lotes/${lote.id}/panel`), api<CostosLote>(`/lotes/${lote.id}/costos`)]);
       setVivas(panel.aves_vivas);
+      // Los costos anotados durante la campaña: alimento consumido, sanidad y el resto de gastos.
+      const p = costos.para_cierre;
       setCierre((c) => ({
         ...c,
         aves: String(panel.aves_vivas),
-        pollitos: lote.costo_pollitos != null ? String(lote.costo_pollitos) : c.pollitos,
-        // Lo que costaron las entregas de alimento registradas en el inventario.
-        alimento: panel.inventario?.costo_total != null ? String(panel.inventario.costo_total) : c.alimento,
+        pollitos: p.pollitos != null ? String(p.pollitos) : c.pollitos,
+        alimento: p.alimento != null ? String(p.alimento) : c.alimento,
+        sanidad: p.sanidad ? String(p.sanidad) : c.sanidad,
+        otros: p.otros ? String(p.otros) : c.otros,
+        precio: costos.precio_referencia != null && !c.precio ? String(costos.precio_referencia) : c.precio,
       }));
     } catch (err) {
       setError(mensajeError(err, "No se pudo preparar el cierre"));
@@ -214,22 +220,6 @@ export default function Lotes() {
     }
   }
 
-  async function bajarSanitario(lote: Lote) {
-    try {
-      await descargar(`/lotes/${lote.id}/informe-sanitario.pdf`, `informe-sanitario-lote-${lote.id}.pdf`);
-    } catch (err) {
-      avisar(mensajeError(err, "No se pudo descargar el informe sanitario"), "riesgo");
-    }
-  }
-
-  async function bajar(lote: Lote, formato: "pdf" | "xlsx") {
-    try {
-      await descargar(`/lotes/${lote.id}/reporte.${formato}`, `avismart-lote-${lote.id}.${formato}`);
-    } catch (err) {
-      avisar(mensajeError(err, "No se pudo descargar el reporte"), "riesgo");
-    }
-  }
-
   const ingreso = Number(cierre.peso || 0) * Number(cierre.precio || 0);
   const pesoPromedio = Number(cierre.aves) > 0 ? (Number(cierre.peso || 0) * 1000) / Number(cierre.aves) : 0;
   const costos = ["pollitos", "alimento", "sanidad", "otros"].reduce((t, k) => t + Number(cierre[k as keyof typeof cierre] || 0), 0);
@@ -245,11 +235,14 @@ export default function Lotes() {
         titulo="Lotes"
         descripcion="Cada campaña de engorde vive en un lote, desde el ingreso de los pollitos hasta la venta."
         acciones={
-          puedeGestionar && galpones.length > 0 && (
-            <button className="btn primario" type="button" onClick={abrirFormulario}>
-              <Icon name="mas" /> Abrir lote
-            </button>
-          )
+          <>
+            {lotes.length > 0 && <ExportarTodo />}
+            {puedeGestionar && galpones.length > 0 && (
+              <button className="btn primario" type="button" onClick={abrirFormulario}>
+                <Icon name="mas" /> Abrir lote
+              </button>
+            )}
+          </>
         }
       />
 
@@ -301,13 +294,7 @@ export default function Lotes() {
                       {puedeGestionar && lote.estado === "ACTIVO" && (
                         <button className="link-button riesgo" type="button" onClick={() => prepararCierre(lote)}>Cerrar lote</button>
                       )}
-                      {puedeGestionar && lote.estado === "CERRADO" && (
-                        <>
-                          <button className="link-button" type="button" onClick={() => bajar(lote, "pdf")}>PDF</button>
-                          <button className="link-button" type="button" onClick={() => bajar(lote, "xlsx")}>Excel</button>
-                          <button className="link-button" type="button" onClick={() => bajarSanitario(lote)}>Sanitario</button>
-                        </>
-                      )}
+                      <button className="link-button" type="button" onClick={() => setDescargando(lote)}>Descargar</button>
                     </td>
                   </tr>
                 ))}
@@ -538,6 +525,8 @@ export default function Lotes() {
         </Seccion>
       </DrawerForm>
       <EvidenciasLote lote={verEvidencias} puedeEditar={puedeGestionar} onCerrar={() => setVerEvidencias(null)} />
+
+      <DescargasLote lote={descargando} onCerrar={() => setDescargando(null)} />
     </>
   );
 }

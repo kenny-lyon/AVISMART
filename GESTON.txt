@@ -1,0 +1,42 @@
+El sector avícola en Perú: contexto 2026
+Perú es el 5° productor de pollo en LATAM, con producción superior a 1.95 millones de toneladas anuales. La industria está liderada por San Fernando, Avinka, Redondos, El Rocío. El consumo per cápita supera 50 kg/año, uno de los más altos del mundo.
+
+1.95 M
+Ton/año pollo
+50 kg
+Per cápita (top mundial)
+5°
+LATAM
+$3.2 B
+Mercado USD
+Por qué Avi-Smart funciona en Perú
+Cumplimiento SENASA: el Servicio Nacional de Sanidad Agraria exige trazabilidad sanitaria. Avi-Smart genera reportes para SENASA Perú.
+Multi-moneda PEN/USD: reportes en soles para SUNAT y dólares para integradoras o exportación.
+Adaptación regional: "galpón" es término común en Perú. Zona horaria America/Lima (UTC-5).
+Climas diversos: Costa (Lima, Trujillo - cálido húmedo), Sierra (Cajamarca, Arequipa - templado de altura), Selva (Iquitos - tropical). Avi-Smart pre-configura rangos.
+Soporte horario Lima: equipo por WhatsApp +593 969 464 337.
+Líneas genéticas en Perú
+Ross 308: dominante en San Fernando y operaciones grandes.
+Cobb 500: presente en operaciones medianas, mejor uniformidad.
+Arbor Acres Plus: alternativa intermedia.
+Compara las opciones en nuestro artículo Ross vs Cobb LATAM.
+
+Casos de uso en Perú
+Caso real: Productor independiente — Lima
+Roberto Salinas, 2 galpones Cobb 500. Costo/ave: $0.74 → $0.61. Trazabilidad de costos al 100%. 
+SU CASO:
+Lima, Perú · Productor independiente · 2 galpones · Cobb 500
+Pasé del Excel al control total con IA
+— Roberto Salinas, productor independiente
+
+$0.61
+Costo/ave (era $0.74)
+100%
+Trazabilidad costos
+2
+Galpones
+★ 5
+Satisfacción
+"Soy productor independiente, no tengo equipo de oficina ni veterinario interno. Avi-Smart me da los reportes que un asesor avícola haría manualmente, con calidad similar. La IA por Telegram es brutal — pregunto '¿cómo va el lote 5?' y me responde con datos reales. Por primera vez sé la rentabilidad real de cada lote."
+
+Módulos clave usados: Trazabilidad económica, Asistente IA Telegram, Reportes ejecutivos, Costo por kg.

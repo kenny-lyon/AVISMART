@@ -27,6 +27,9 @@ const UsoSistema = lazy(() => import("./pages/plataforma/Uso"));
 const Propietario = lazy(() => import("./pages/Propietario"));
 const Registro = lazy(() => import("./pages/Registro"));
 const Alimentacion = lazy(() => import("./pages/Alimentacion"));
+const Bodega = lazy(() => import("./pages/Bodega"));
+const Costos = lazy(() => import("./pages/Costos"));
+const Sunat = lazy(() => import("./pages/Sunat"));
 const Sanidad = lazy(() => import("./pages/Sanidad"));
 const Bajas = lazy(() => import("./pages/Bajas"));
 const Comparativo = lazy(() => import("./pages/Comparativo"));
@@ -100,6 +103,9 @@ export default function App() {
           <Route path="/panel" element={<Panel />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/alimentacion" element={<Alimentacion />} />
+          <Route path="/bodega" element={<Bodega />} />
+          <Route path="/costos" element={<Costos />} />
+          <Route path="/sunat" element={<Sunat />} />
           <Route path="/sanidad" element={<Sanidad />} />
           <Route path="/bajas" element={<Bajas />} />
           <Route path="/comparativo" element={<Comparativo />} />

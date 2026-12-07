@@ -7,7 +7,7 @@ test("plataforma: crea una copia de seguridad a mano", async ({ page }) => {
   const copias = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "Copias de seguridad" }) });
   await expect(copias).toBeVisible();
   await copias.getByRole("button", { name: "Crear copia ahora" }).click();
-  await expect(page.locator(".toast").filter({ hasText: "Copia de seguridad creada." })).toBeVisible();
+  await expect(page.locator("[data-sileo-toast]").filter({ hasText: "Copia de seguridad creada." })).toBeVisible();
   await expect(copias.getByRole("cell", { name: "Manual" }).first()).toBeVisible();
   await expect(copias).toContainText("Al día");
 });

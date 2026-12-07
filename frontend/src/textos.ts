@@ -3,15 +3,19 @@
 export const LARGO_NOMBRE = 40;
 export const LARGO_GUIA = 20;
 
-type Tipo = "lugar" | "persona" | "guia";
+// "empresa": nombre de empresa del formulario de contacto. Solo la limpieza básica, sin el detector de texto
+// al azar: los nombres de empresas en Perú (quechua, aimara, siglas) no siguen las reglas del castellano.
+type Tipo = "lugar" | "persona" | "guia" | "empresa";
 
 const PERMITIDOS: Record<Tipo, RegExp> = {
   lugar: /[^\p{L}\p{N} .,'&()/°º#-]/gu, // letras, números, espacios y signos comunes de empresas
   persona: /[^\p{L} '.-]/gu, // solo letras, espacios, apóstrofo, punto y guion
   guia: /[^A-Z0-9/ -]/g,
+  empresa: /[^\p{L}\p{N} .,'&()/°º#-]/gu,
 };
-const REPETICION_MAX: Record<Tipo, number> = { lugar: 3, persona: 2, guia: 6 };
-const LARGO: Record<Tipo, number> = { lugar: LARGO_NOMBRE, persona: LARGO_NOMBRE, guia: LARGO_GUIA };
+const REPETICION_MAX: Record<Tipo, number> = { lugar: 3, persona: 2, guia: 6, empresa: 3 };
+const LARGO: Record<Tipo, number> = { lugar: LARGO_NOMBRE, persona: LARGO_NOMBRE, guia: LARGO_GUIA, empresa: LARGO_NOMBRE };
+const SIN_DETECTOR: Tipo[] = ["guia", "empresa"];
 
 /** Quita lo que no se puede escribir: caracteres no permitidos, espacios al inicio o dobles,
  *  el mismo carácter repetido de más y lo que pase del largo máximo. */
@@ -36,13 +40,14 @@ export function alEscribir(tipo: Tipo) {
     const campo = e.currentTarget;
     let limpio = limpiarTexto(campo.value, tipo);
     const anterior = campo.dataset.anterior ?? "";
-    if (tipo !== "guia" && pareceSinSentido(limpio, true) && !pareceSinSentido(anterior, true)) {
+    const detector = !SIN_DETECTOR.includes(tipo);
+    if (detector && pareceSinSentido(limpio, true) && !pareceSinSentido(anterior, true)) {
       limpio = anterior;
       avisarBloqueo(campo);
     }
     if (limpio !== campo.value) campo.value = limpio;
     campo.dataset.anterior = limpio;
-    if (tipo !== "guia") marcarSinSentido(campo, limpio);
+    if (detector) marcarSinSentido(campo, limpio);
   };
 }
 
@@ -110,8 +115,9 @@ export function marcarSinSentido(campo: HTMLInputElement, valor: string) {
 }
 
 /** onChange de un nombre: lo limpia y, si parece tecleado al azar, bloquea el envío con el motivo. */
-export function textoDe(e: React.ChangeEvent<HTMLInputElement>, tipo: "lugar" | "persona", anterior: string): string {
+export function textoDe(e: React.ChangeEvent<HTMLInputElement>, tipo: "lugar" | "persona" | "empresa", anterior: string): string {
   const limpio = limpiarTexto(e.target.value, tipo);
+  if (SIN_DETECTOR.includes(tipo)) return limpio;
   if (pareceSinSentido(limpio, true) && !pareceSinSentido(anterior, true)) {
     // La tecla convertiría el nombre en texto al azar: no entra y se explica por qué.
     e.target.value = anterior;

@@ -15,8 +15,14 @@ test.describe.serial("Flujo del día", () => {
     await expect(page.getByLabel("Día que se registra")).toHaveValue(hoy);
 
     await page.getByLabel("Aves muertas").fill("30"); // el umbral es 0,4 % de ~2950 aves: 12
-    await page.getByLabel("Alimento (kg)").fill("230");
+    // En el galpón se cuentan sacos: 4,5 sacos de 50 kg = 225 kg.
+    await page.getByLabel("Alimento (sacos de 50 kg)").fill("4.5");
+    await expect(page.getByText("225 kg.")).toBeVisible();
     await page.getByLabel("Agua (L)").fill("460");
+    // El pesaje es diario: sin peso no se guarda.
+    const peso = page.getByLabel("Peso promedio por ave (g)");
+    await expect(peso).toHaveAttribute("required", "");
+    await peso.fill("1029"); // lo del manual Cobb 500 al día 20 (la prueba del estándar espera 0 %)
     await page.getByRole("button", { name: "Guardar registro" }).click();
 
     const resultado = page.locator(".aviso").filter({ hasText: `Registro del ${fechaVista(hoy)} guardado.` });
@@ -44,7 +50,7 @@ test.describe.serial("Flujo del día", () => {
     await page.getByLabel("Observaciones").fill("Revisar ventilación y temperatura del galpón.");
     await page.getByRole("button", { name: "Guardar dictamen" }).click();
 
-    await expect(page.locator(".toast").filter({ hasText: "Dictamen guardado." })).toBeVisible();
+    await expect(page.locator("[data-sileo-toast]").filter({ hasText: "Dictamen guardado." })).toBeVisible();
     await page.getByRole("tab", { name: /Revisados/ }).click();
     await expect(page.locator("article.baja-dia").filter({ hasText: fechaVista(hoy) })).toContainText("Requiere visita");
   });

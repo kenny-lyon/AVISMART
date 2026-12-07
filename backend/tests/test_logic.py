@@ -24,9 +24,11 @@ class CurvasTest(unittest.TestCase):
         self.assertEqual(peso_esperado(42, "Arbor Acres"), 2981)
         self.assertEqual(peso_esperado(28, "Ross"), peso_esperado(28, "Ross 308"), "los lotes antiguos siguen con su curva")
 
-    def test_interpolacion_entre_semanas(self):
-        esperado = 213 + (533 - 213) * (3 / 7)
-        self.assertAlmostEqual(peso_esperado(10, "Ross"), esperado)
+    def test_curva_diaria_del_manual(self):
+        self.assertEqual(peso_esperado(10, "Ross"), 330, "valor diario de la tabla, no interpolado entre semanas")
+        self.assertEqual(peso_esperado(56, "Cobb 500"), 4641)
+        self.assertEqual(peso_esperado(70, "Cobb 500"), 4641, "después del día 56 queda fijo")
+        self.assertAlmostEqual(peso_esperado(10.5, "Ross"), (330 + 376) / 2)
 
 
 class AlertasTest(unittest.TestCase):

@@ -11,9 +11,13 @@ from sqlalchemy import inspect, or_
 from sqlalchemy.orm import Session
 
 from .logic import clave_umbral
+from .mortalidad import clave_meta
 from .models import (
-    EntregaAlimento,
+    Bodega,
+    Comprobante,
     FotoGalpon,
+    GastoLote,
+    MovimientoBodega,
     MedicionOxigeno,
     IngresoMedicamento,
     InspeccionBioseguridad,
@@ -25,6 +29,8 @@ from .models import (
     ProtocoloTratamiento,
     VisitaTecnica,
     RevisionBajas,
+    EnvioBajas,
+    CorreccionRegistro,
     AdjuntoLote,
     AccesoUsuario,
     Alerta,
@@ -47,7 +53,7 @@ from .models import (
 )
 
 # Campos que no salen en la exportación: son secretos, no datos del cliente.
-OCULTOS = {"password_hash", "reset_token_hash", "reset_expira", "telegram_codigo", "telegram_codigo_expira"}
+OCULTOS = {"password_hash", "reset_token_hash", "reset_expira", "telegram_codigo", "telegram_codigo_expira", "telegram_estado"}
 
 
 def carpeta_respaldos() -> Path:
@@ -85,18 +91,22 @@ def _consultas(db: Session, organizacion: Organizacion) -> dict:
     usuarios = db.query(Usuario).filter(Usuario.organizacion_id == organizacion.id)
     correos = [u.email for u in usuarios]
     ingresos = db.query(IngresoMedicamento).filter(IngresoMedicamento.organizacion_id == organizacion.id)
+    bodegas = [b.id for b in db.query(Bodega.id).filter(Bodega.granja_id.in_(ids["granjas"] or [0]))]
     return {
         # Las salidas apuntan a tratamientos e ingresos: van primero.
         "salidas_medicamento": db.query(SalidaMedicamento).filter(SalidaMedicamento.ingreso_id.in_([i.id for i in ingresos] or [0])),
+        "comprobantes": db.query(Comprobante).filter(Comprobante.organizacion_id == organizacion.id),
         "ingresos_medicamento": ingresos,
         "alertas": por_lote(Alerta),
         "adjuntos_lote": db.query(AdjuntoLote).filter(AdjuntoLote.organizacion_id == organizacion.id),
         "fases_alimento": por_lote(FaseAlimento),
         "cambios_alimento": por_lote(CambioAlimento),
         "revisiones_bajas": por_lote(RevisionBajas),
+        "envios_bajas": por_lote(EnvioBajas),
+        "correcciones_registro": por_lote(CorreccionRegistro),
         "mediciones_oxigeno": por_lote(MedicionOxigeno),
         "fotos_galpon": db.query(FotoGalpon).filter(FotoGalpon.galpon_id.in_(ids["galpones"] or [0])),
-        "entregas_alimento": por_lote(EntregaAlimento),
+        "gastos_lote": por_lote(GastoLote),
         "visitas_tecnicas": por_lote(VisitaTecnica),
         "muestras_laboratorio": por_lote(MuestraLaboratorio),
         "pesadas_balanza": db.query(PesadaBalanza).filter(PesadaBalanza.galpon_id.in_(ids["galpones"] or [0])),
@@ -109,6 +119,9 @@ def _consultas(db: Session, organizacion: Organizacion) -> dict:
         "lecturas_ambientales": db.query(LecturaAmbiental).filter(LecturaAmbiental.galpon_id.in_(ids["galpones"] or [0])),
         "lotes": db.query(Lote).filter(Lote.id.in_(ids["lotes"] or [0])),
         "galpones": db.query(Galpon).filter(Galpon.id.in_(ids["galpones"] or [0])),
+        # Los galpones y los registros apuntan a la bodega: ella va después de ambos y antes de la granja.
+        "movimientos_bodega": db.query(MovimientoBodega).filter(MovimientoBodega.bodega_id.in_(bodegas or [0])),
+        "bodegas": db.query(Bodega).filter(Bodega.id.in_(bodegas or [0])),
         "granjas": db.query(Granja).filter(Granja.id.in_(ids["granjas"] or [0])),
         "protocolos_tratamiento": db.query(ProtocoloTratamiento).filter(ProtocoloTratamiento.organizacion_id == organizacion.id),
         "plan_vacunas_cliente": db.query(PlanVacunaCliente).filter(PlanVacunaCliente.organizacion_id == organizacion.id),
@@ -117,8 +130,9 @@ def _consultas(db: Session, organizacion: Organizacion) -> dict:
         "intentos_login": db.query(IntentoLogin).filter(IntentoLogin.email.in_(correos or [""])),
         "intentos_recuperacion": db.query(IntentoRecuperacion).filter(IntentoRecuperacion.email.in_(correos or [""])),
         "usuarios": usuarios,
-        # Umbral en % y, si quedó de antes, el umbral en aves fijas (clave anterior).
-        "configuracion": db.query(Configuracion).filter(Configuracion.clave.in_((clave_umbral(organizacion.id), f"mortalidad_diaria:{organizacion.id}"))),
+        # Umbral en %, meta de mortalidad a la saca y, si quedó de antes, el umbral en aves fijas (clave anterior).
+        "configuracion": db.query(Configuracion).filter(Configuracion.clave.in_((
+            clave_umbral(organizacion.id), clave_meta(organizacion.id), f"mortalidad_diaria:{organizacion.id}"))),
     }
 
 

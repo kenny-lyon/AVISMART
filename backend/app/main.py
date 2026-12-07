@@ -21,6 +21,8 @@ from sqlalchemy.orm import Session, joinedload
 from . import antispam, baja_cliente, catalogo, correo
 from .db import SessionLocal, engine, get_db, preparar_base
 from .logic import (
+    HORAS_CORRECCION,
+    plazo_correccion,
     carencias_activas,
     clave_umbral,
     cerrar_recordatorios_lote,
@@ -41,6 +43,8 @@ from .logic import (
     umbral_pct,
 )
 from .models import (
+    Bodega,
+    CorreccionRegistro,
     IntentoLogin,
     IntentoRecuperacion,
     AccesoUsuario,
@@ -60,8 +64,8 @@ from .models import (
     Usuario,
     Vacunacion,
 )
-from . import alertas_correo, antimicrobianos, balanza, bandeja, bioseguridad, clima_local, comparativo, evidencias, inventario, iot, laboratorio, medicamentos, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, uso, visitas
-from .textos import GuiaRemision, NombreLugar, NombreLugarOpcional, NombrePersona
+from . import alertas_correo, antimicrobianos, balanza, bandeja, bot_telegram, bioseguridad, clima_local, comparativo, costos, estandares, evidencias, exportar, inventario, iot, laboratorio, medicamentos, mortalidad, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, senasa, sunat, uso, visitas
+from .textos import GuiaRemision, NombreEmpresa, NombreEmpresaOpcional, NombreLugar, NombrePersona
 from .notifications import estado_telegram, notificar_alertas, probar_telegram
 from .security import (
     create_token,
@@ -100,7 +104,10 @@ _arranque()
 async def _vida(_: FastAPI):
     # Solo cuando corre el servidor (no al importar el módulo ni en las pruebas): una copia de seguridad por día.
     respaldo.iniciar_programador(engine)
+    # El bot de Telegram escucha los mensajes del personal (registro del día y consultas).
+    bot_telegram.iniciar()
     yield
+    bot_telegram.detener()
 
 
 app = FastAPI(title="AviSmart", lifespan=_vida)
@@ -109,6 +116,7 @@ app.include_router(revision_bajas.router)
 app.include_router(iot.router)
 app.include_router(balanza.router)
 app.include_router(inventario.router)
+app.include_router(costos.router)
 app.include_router(comparativo.router)
 app.include_router(bandeja.router)
 app.include_router(visitas.router)
@@ -121,6 +129,9 @@ app.include_router(oximetria.router)
 app.include_router(alertas_correo.router)
 app.include_router(respaldo.router)
 app.include_router(uso.router)
+app.include_router(exportar.router)
+app.include_router(senasa.router)
+app.include_router(sunat.router)
 
 # Nombres legibles de los campos para los mensajes de validación.
 CAMPOS = {
@@ -210,8 +221,10 @@ class RegistroIn(BaseModel):
     fecha: date
     mortalidad: int = Field(ge=0)
     alimento_kg: float = Field(ge=0, le=50_000)
+    # Si se anotó en sacos: el sistema lo pasa a kilos con el peso por saco de la bodega del galpón.
+    alimento_sacos: float | None = Field(default=None, ge=0, le=1_000)
     agua_l: float = Field(ge=0, le=100_000)
-    # Opcional: en granja se pesa 1 o 2 veces por semana. Se exige si el lote lleva DIAS_SIN_PESAR días sin pesarse.
+    # Obligatorio todos los días (salvo el día de llegada) para calcular la conversión diaria.
     peso_muestra_g: float | None = Field(default=None, ge=25, le=6_000)
     # Fase de alimento que se dio; si no se indica, la del plan para ese día.
     fase_alimento: str = Field(default="", max_length=30)
@@ -281,6 +294,11 @@ class UmbralIn(BaseModel):
     mortalidad_pct: float = Field(ge=0.05, le=5)
 
 
+class MetaMortalidadIn(BaseModel):
+    # % de los pollitos alojados que se espera perder hasta la saca.
+    meta_pct: float = Field(ge=1, le=15)
+
+
 class CierreIn(BaseModel):
     fecha_cierre: date
     aves_vendidas: int = Field(gt=0)
@@ -342,7 +360,7 @@ class ContactoIn(BaseModel):
     nombre: NombrePersona
     email: str = Field(min_length=5, max_length=160)
     telefono: str = Field(default="", max_length=20)
-    empresa: NombreLugarOpcional = ""
+    empresa: NombreEmpresaOpcional = ""
     pais: str = Field(min_length=2, max_length=80)
     aves: str = Field(default="", max_length=60)
     motivo: str = Field(min_length=2, max_length=40)
@@ -368,6 +386,15 @@ class GranjaIn(BaseModel):
     distrito: str = Field(default="", max_length=80)
     latitud: float | None = None
     longitud: float | None = None
+    registro_senasa: str = Field(default="", max_length=40)
+
+
+def _registro_senasa(granja: Granja, body: GranjaIn) -> None:
+    """Número de registro o autorización de la granja ante SENASA (opcional)."""
+    texto = re.sub(r"\s+", " ", body.registro_senasa).strip().upper()
+    if texto and not re.fullmatch(r"[A-Z0-9Ñ][A-Z0-9Ñ .°/\-]{2,39}", texto):
+        raise HTTPException(status_code=400, detail="El registro SENASA solo lleva letras, números, puntos, guiones o barras")
+    granja.registro_senasa = texto or None
 
 
 def _ubicar_granja(granja: Granja, body: GranjaIn) -> None:
@@ -400,7 +427,7 @@ class GalponIn(BaseModel):
 
 
 MAX_GALPONES = 10
-DIAS_SIN_PESAR = 7  # el registro del día exige el peso si el lote lleva una semana sin pesarse
+DIAS_SIN_PESAR = 1  # el peso es obligatorio cada día (el día de llegada no): sin él no hay conversión diaria
 DIAS_CLIMA_ATRASADO = 7  # una lectura manual de clima se puede anotar hasta una semana después
 
 
@@ -419,7 +446,7 @@ def _siguiente_galpon(granja: Granja) -> str:
 
 
 class OrganizacionIn(BaseModel):
-    nombre: NombreLugar
+    nombre: NombreEmpresa
     productor_nombre: NombrePersona
     productor_email: str = Field(min_length=5, max_length=160)
     productor_telefono: str = Field(default="", max_length=20)
@@ -485,6 +512,7 @@ def _granja(g: Granja) -> dict:
         "latitud": g.latitud,
         "longitud": g.longitud,
         "altitud_m": g.altitud_m,
+        "registro_senasa": g.registro_senasa,
         "galpones": [_galpon(x) for x in sorted(g.galpones, key=lambda x: x.id)],
     }
 
@@ -1018,12 +1046,13 @@ def resumen(db: Session = Depends(get_db), usuario: Usuario = Depends(cliente)):
     )
     granja = granjas[0] if granjas else None
     return {
-        "organizacion": {"id": org, "nombre": usuario.organizacion.nombre},
+        "organizacion": {"id": org, "nombre": usuario.organizacion.nombre, "ruc": usuario.organizacion.ruc},
         "granja": {"id": granja.id, "nombre": granja.nombre, "ubicacion": granja.ubicacion} if granja else None,
         "granjas": [_granja(g) for g in granjas],
         "galpones": [_galpon(x) for g in granjas for x in sorted(g.galpones, key=lambda x: x.id)],
         "lotes": [_lote(l) for l in lotes],
         "umbral_mortalidad_pct": umbral_pct(db, org),
+        "meta_mortalidad_pct": mortalidad.meta_pct(db, org),
     }
 
 
@@ -1050,7 +1079,10 @@ def listar_granjas(db: Session = Depends(get_db), usuario: Usuario = Depends(cli
 def crear_granja(body: GranjaIn, db: Session = Depends(get_db), usuario: Usuario = Depends(require("PRODUCTOR"))):
     granja = Granja(nombre=body.nombre.strip(), organizacion_id=organizacion_de(usuario))
     _ubicar_granja(granja, body)
+    _registro_senasa(granja, body)
     db.add(granja)
+    db.flush()
+    inventario.crear_inicial(db, granja)
     db.commit()
     db.refresh(granja)
     return _granja(granja)
@@ -1066,6 +1098,7 @@ def editar_granja(
     granja = _cargar_granja(db, granja_id, usuario)
     granja.nombre = body.nombre.strip()
     _ubicar_granja(granja, body)
+    _registro_senasa(granja, body)
     db.commit()
     return _granja(granja)
 
@@ -1229,6 +1262,9 @@ def panel(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = Depend
     data["altitud_m"] = lote.galpon.granja.altitud_m
     registros = sorted(lote.registros, key=lambda r: r.fecha)
     data["prediccion"] = prediccion.predecir(lote, registros, dia_vida(lote))
+    data["estandar"] = estandares.comparar(lote, registros)
+    data["mortalidad"] = mortalidad.comparar(db, lote, registros, organizacion_de(usuario))
+    data["bajas_por_causa"] = revision_bajas.bajas_por_causa(db, lote)
     con_muestra = [r for r in registros if r.uniformidad_pct is not None]
     data["uniformidad"] = (
         {"pct": con_muestra[-1].uniformidad_pct, "cv": con_muestra[-1].muestra_cv, "aves": con_muestra[-1].muestra_aves, "fecha": con_muestra[-1].fecha.isoformat()}
@@ -1288,6 +1324,29 @@ def camara_lote(lote_id: int, db: Session = Depends(get_db), usuario: Usuario = 
     return _camara(db, lote.galpon, lote)
 
 
+def _revisar_cantidades(mortalidad: int, descartadas: int, alimento_kg: float, agua_l: float, vivas: int) -> None:
+    """Reglas de un registro diario (al guardarlo y al corregirlo)."""
+    if mortalidad > vivas:
+        raise HTTPException(status_code=400, detail=f"Las aves muertas ({mortalidad}) superan las aves vivas del lote ({vivas})")
+    # Topes de sentido común: un pollo de engorde no come más de ~350 g ni bebe más de ~800 mL al día.
+    if alimento_kg > vivas * 0.35 + 1:
+        raise HTTPException(status_code=400, detail=f"{alimento_kg:g} kg de alimento para {vivas} aves son más de 350 g por ave al día. Revisa el dato")
+    if agua_l > vivas * 0.8 + 1:
+        raise HTTPException(status_code=400, detail=f"{agua_l:g} L de agua para {vivas} aves son más de 800 mL por ave al día. Revisa el dato")
+    if descartadas > mortalidad:
+        raise HTTPException(status_code=400, detail="Las aves sacrificadas no pueden ser más que las bajas del día")
+
+
+def _revisar_peso(lote: Lote, fecha: date, peso: float) -> None:
+    edad = (fecha - lote.fecha_ingreso).days
+    esperado = peso_esperado(edad, lote.linea)
+    if not esperado * 0.4 <= peso <= esperado * 2:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Un peso promedio de {peso:g} g no es posible para un pollo de {edad} días (la curva {lote.linea} espera cerca de {esperado:.0f} g). Revisa el dato",
+        )
+
+
 @app.post("/api/lotes/{lote_id}/registros")
 def crear_registro(
     lote_id: int,
@@ -1309,15 +1368,13 @@ def crear_registro(
         raise HTTPException(status_code=400, detail="Ya hay un registro para esa fecha")
     muertes = sum(r.mortalidad for r in lote.registros)
     vivas = lote.poblacion_inicial - muertes
-    if body.mortalidad > vivas:
-        raise HTTPException(status_code=400, detail=f"Las aves muertas ({body.mortalidad}) superan las aves vivas del lote ({vivas})")
-    # Topes de sentido común: un pollo de engorde no come más de ~350 g ni bebe más de ~800 mL al día.
-    if body.alimento_kg > vivas * 0.35 + 1:
-        raise HTTPException(status_code=400, detail=f"{body.alimento_kg:g} kg de alimento para {vivas} aves son más de 350 g por ave al día. Revisa el dato")
-    if body.agua_l > vivas * 0.8 + 1:
-        raise HTTPException(status_code=400, detail=f"{body.agua_l:g} L de agua para {vivas} aves son más de 800 mL por ave al día. Revisa el dato")
+    bodega = inventario.bodega_del_galpon(db, lote.galpon)
+    if body.alimento_sacos is not None:
+        if bodega is None:
+            raise HTTPException(status_code=400, detail="La granja no tiene una bodega con el peso por saco: anota el alimento en kilos")
+        body.alimento_kg = round(body.alimento_sacos * bodega.kg_por_saco, 1)
+    _revisar_cantidades(body.mortalidad, body.descartadas, body.alimento_kg, body.agua_l, vivas)
     edad = (body.fecha - lote.fecha_ingreso).days
-    esperado = peso_esperado(edad, lote.linea)
     if body.usar_balanza:
         if body.pesos_muestra or body.pesos_machos or body.pesos_hembras or body.grupos:
             raise HTTPException(status_code=400, detail="Usa los pesos de la balanza o los anotados a mano, no los dos")
@@ -1330,22 +1387,17 @@ def crear_registro(
         muestra = pesaje.armar_muestra(body.pesos_muestra, body.pesos_machos, body.pesos_hembras, [(g.aves, g.kg) for g in body.grupos])
     peso_revisar = muestra["promedio"] if muestra else body.peso_muestra_g
     if peso_revisar is None:
-        # Día sin pesaje: se acepta mientras el último pesaje sea reciente.
+        # Sin peso solo el día de llegada: la conversión diaria necesita el pesaje de cada día.
         pesados = [r.fecha for r in lote.registros if r.peso_muestra_g and r.fecha <= body.fecha]
         desde = (body.fecha - max(pesados, default=lote.fecha_ingreso)).days
         if desde >= DIAS_SIN_PESAR:
             raise HTTPException(
                 status_code=400,
-                detail=f"El lote lleva {desde} días sin pesarse: anota el peso promedio de hoy. Se recomienda pesar 1 o 2 veces por semana",
+                detail="Falta el peso promedio de la muestra: el pesaje es diario y con él se calcula la conversión del día",
             )
-    elif not esperado * 0.4 <= peso_revisar <= esperado * 2:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Un peso promedio de {peso_revisar:g} g no es posible para un pollo de {edad} días (la curva {lote.linea} espera cerca de {esperado:.0f} g). Revisa el dato",
-        )
+    else:
+        _revisar_peso(lote, body.fecha, peso_revisar)
 
-    if body.descartadas > body.mortalidad:
-        raise HTTPException(status_code=400, detail="Las aves sacrificadas no pueden ser más que las bajas del día")
     # 0 = ese día no se pesó (la columna no admite vacío en las bases ya creadas).
     peso_muestra = (muestra["promedio"] if muestra else body.peso_muestra_g) or 0
     fase = body.fase_alimento.strip()
@@ -1366,6 +1418,8 @@ def crear_registro(
         fecha=body.fecha,
         mortalidad=body.mortalidad,
         alimento_kg=body.alimento_kg,
+        alimento_sacos=body.alimento_sacos,
+        bodega_id=bodega.id if bodega else None,
         agua_l=body.agua_l,
         peso_muestra_g=peso_muestra,
         fase_alimento=fase,
@@ -1375,6 +1429,7 @@ def crear_registro(
         muestra_cv=muestra["cv"] if muestra else None,
         uniformidad_pct=muestra["uniformidad"] if muestra else None,
         muestra_pesos=json.dumps(muestra["guardar"]) if muestra else None,
+        creado_en=datetime.now(),
     )
     db.add(registro)
     try:
@@ -1392,6 +1447,126 @@ def crear_registro(
     db.commit()
     notificar_alertas(db, nuevas)
     return {"ok": True, "alertas": [_alerta(a) for a in nuevas]}
+
+
+# Campos que se pueden corregir, con su nombre para el historial.
+CAMPOS_CORREGIBLES = {
+    "mortalidad": "Bajas", "descartadas": "Sacrificadas", "alimento_kg": "Alimento (kg)", "alimento_sacos": "Alimento (sacos)",
+    "agua_l": "Agua (L)", "peso_muestra_g": "Peso (g)",
+}
+
+
+class CorreccionIn(BaseModel):
+    mortalidad: int | None = Field(default=None, ge=0)
+    descartadas: int | None = Field(default=None, ge=0)
+    alimento_kg: float | None = Field(default=None, ge=0, le=50_000)
+    alimento_sacos: float | None = Field(default=None, ge=0, le=1_000)
+    agua_l: float | None = Field(default=None, ge=0, le=100_000)
+    peso_muestra_g: float | None = Field(default=None, ge=25, le=6_000)
+    motivo: str = Field(default="", max_length=300)
+
+
+def _correccion(c: CorreccionRegistro, usuarios: dict) -> dict:
+    autor = usuarios.get(c.usuario_id)
+    return {
+        "id": c.id,
+        "creada_en": c.creada_en.isoformat(timespec="minutes"),
+        "usuario": autor.nombre if autor else "—",
+        "rol": autor.rol if autor else None,
+        "motivo": c.motivo,
+        "fuera_de_plazo": bool(c.fuera_de_plazo),
+        "cambios": [{"campo": campo, "nombre": CAMPOS_CORREGIBLES.get(campo, campo), "antes": v[0], "despues": v[1]}
+                    for campo, v in json.loads(c.cambios).items()],
+    }
+
+
+@app.put("/api/registros/{registro_id}")
+def corregir_registro(
+    registro_id: int,
+    body: CorreccionIn,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(require("PRODUCTOR", "OPERARIO")),
+):
+    """Corrige un registro ya guardado. Dentro de las 24 h lo corrige quien registra; después, solo el productor y con
+    motivo. Cada corrección queda en el historial (qué cambió, antes y después, quién y cuándo)."""
+    registro = db.get(RegistroDiario, registro_id)
+    if registro is None:
+        raise HTTPException(status_code=404, detail="Registro no encontrado")
+    lote = _cargar_lote(db, registro.lote_id, usuario)
+    if lote.estado != "ACTIVO":
+        raise HTTPException(status_code=400, detail="El lote está cerrado: sus registros ya forman parte del cierre")
+    motivo = body.motivo.strip()
+    fuera_de_plazo = datetime.now() > plazo_correccion(registro)
+    if fuera_de_plazo:
+        if usuario.rol != "PRODUCTOR":
+            raise HTTPException(status_code=403, detail=f"Pasaron {HORAS_CORRECCION} horas desde que se guardó: la corrección la hace el productor, con su motivo")
+        if len(motivo) < 5:
+            raise HTTPException(status_code=400, detail=f"Pasadas las {HORAS_CORRECCION} horas, escribe el motivo de la corrección")
+
+    nuevos = {campo: getattr(registro, campo) for campo in CAMPOS_CORREGIBLES}
+    for campo in ("mortalidad", "descartadas", "agua_l"):
+        if getattr(body, campo) is not None:
+            nuevos[campo] = getattr(body, campo)
+    if body.alimento_sacos is not None:
+        bodega = db.get(Bodega, registro.bodega_id) if registro.bodega_id else inventario.bodega_del_galpon(db, lote.galpon)
+        if bodega is None:
+            raise HTTPException(status_code=400, detail="La granja no tiene una bodega con el peso por saco: anota el alimento en kilos")
+        nuevos["alimento_sacos"] = body.alimento_sacos
+        nuevos["alimento_kg"] = round(body.alimento_sacos * bodega.kg_por_saco, 1)
+    elif body.alimento_kg is not None and body.alimento_kg != registro.alimento_kg:
+        nuevos["alimento_kg"] = body.alimento_kg
+        nuevos["alimento_sacos"] = None  # se anotó en kilos
+    if body.peso_muestra_g is not None and body.peso_muestra_g != (registro.peso_muestra_g or None):
+        if registro.muestra_pesos:
+            raise HTTPException(status_code=400, detail=f"El peso de ese día sale de la muestra de {registro.muestra_aves} aves: no se cambia a mano")
+        _revisar_peso(lote, registro.fecha, body.peso_muestra_g)
+        nuevos["peso_muestra_g"] = body.peso_muestra_g
+
+    # (el peso 0 es «no se pesó»: en el historial va vacío)
+    cambios = {campo: [getattr(registro, campo) or (None if campo == "peso_muestra_g" else getattr(registro, campo)), valor]
+               for campo, valor in nuevos.items() if getattr(registro, campo) != valor}
+    if not cambios:
+        raise HTTPException(status_code=400, detail="No hay cambios que guardar")
+    vivas = lote.poblacion_inicial - sum(r.mortalidad for r in lote.registros if r.id != registro.id)
+    _revisar_cantidades(nuevos["mortalidad"], nuevos["descartadas"], nuevos["alimento_kg"], nuevos["agua_l"], vivas)
+
+    for campo, (_, valor) in cambios.items():
+        setattr(registro, campo, valor)
+    correccion = CorreccionRegistro(
+        registro_id=registro.id, lote_id=lote.id, usuario_id=usuario.id, creada_en=datetime.now(),
+        cambios=json.dumps(cambios), motivo=motivo, fuera_de_plazo=int(fuera_de_plazo),
+    )
+    db.add(correccion)
+    db.flush()
+    # Con los valores nuevos pueden corresponder alertas que antes no (las que ya existen no se repiten).
+    nuevas = evaluar_registro(db, lote, registro)
+    if "peso_muestra_g" in cambios:
+        previos = sorted(lote.registros, key=lambda r: r.fecha)
+        nuevas += pesaje.evaluar(db, lote, registro, [r for r in previos if r.fecha <= registro.fecha])
+    nuevas += inventario.evaluar(db, lote, date.today())
+    db.commit()
+    notificar_alertas(db, nuevas)
+    return {"ok": True, "correccion": _correccion(correccion, {usuario.id: usuario}), "alertas": [_alerta(a) for a in nuevas]}
+
+
+@app.get("/api/registros/{registro_id}/correcciones")
+def correcciones_registro(
+    registro_id: int,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(require("PRODUCTOR", "OPERARIO", "VETERINARIO")),
+):
+    registro = db.get(RegistroDiario, registro_id)
+    if registro is None:
+        raise HTTPException(status_code=404, detail="Registro no encontrado")
+    _cargar_lote(db, registro.lote_id, usuario)
+    filas = db.query(CorreccionRegistro).filter(CorreccionRegistro.registro_id == registro.id).order_by(CorreccionRegistro.id.desc()).all()
+    usuarios = {u.id: u for u in db.query(Usuario).filter(Usuario.id.in_({c.usuario_id for c in filas} or {0}))}
+    return {
+        "registro_id": registro.id,
+        "fecha": registro.fecha.isoformat(),
+        "plazo_hasta": plazo_correccion(registro).isoformat(timespec="minutes"),
+        "correcciones": [_correccion(c, usuarios) for c in filas],
+    }
 
 
 @app.post("/api/lotes/{lote_id}/clima")
@@ -2007,6 +2182,24 @@ def guardar_umbral(
     return {"mortalidad_pct": float(valor)}
 
 
+@app.put("/api/meta-mortalidad")
+def guardar_meta_mortalidad(
+    body: MetaMortalidadIn,
+    db: Session = Depends(get_db),
+    actual: Usuario = Depends(require("VETERINARIO")),
+):
+    """Mortalidad a la saca que se espera mientras la granja no tenga lotes cerrados para comparar."""
+    clave = mortalidad.clave_meta(organizacion_de(actual))
+    valor = str(round(body.meta_pct, 1))
+    row = db.get(Configuracion, clave)
+    if row is None:
+        db.add(Configuracion(clave=clave, valor=valor))
+    else:
+        row.valor = valor
+    db.commit()
+    return {"meta_pct": float(valor)}
+
+
 @app.get("/api/notificaciones/estado")
 def estado_notificaciones(_: Usuario = Depends(require("PLATAFORMA"))):
     return estado_telegram()
@@ -2076,6 +2269,51 @@ def telegram_desvincular(db: Session = Depends(get_db), usuario: Usuario = Depen
     organizacion.telegram_vinculado_en = None
     db.commit()
     return notifications.estado_organizacion(organizacion)
+
+
+# ---------------------------------------------------------------------------
+# Mi Telegram: cada persona vincula su chat privado para registrar y consultar por el bot.
+# ---------------------------------------------------------------------------
+
+persona_cliente = require("PRODUCTOR", "OPERARIO", "VETERINARIO")
+
+
+def _cuenta_propia(usuario: Usuario) -> Usuario:
+    if getattr(usuario, "soporte", False):
+        raise HTTPException(status_code=400, detail="En modo soporte no se vincula Telegram: cada persona lo hace desde su cuenta")
+    return usuario
+
+
+@app.get("/api/mi-telegram")
+def mi_telegram(usuario: Usuario = Depends(persona_cliente)):
+    return bot_telegram.estado_usuario(usuario)
+
+
+@app.post("/api/mi-telegram/vincular")
+def mi_telegram_vincular(db: Session = Depends(get_db), usuario: Usuario = Depends(persona_cliente)):
+    _cuenta_propia(usuario)
+    if not notifications.bot_configurado():
+        raise HTTPException(status_code=400, detail="El asistente por Telegram aún no está activo para tu cuenta. Escríbenos desde Soporte y lo activamos")
+    datos = bot_telegram.generar_codigo(usuario)
+    db.commit()
+    return datos
+
+
+@app.post("/api/mi-telegram/verificar")
+def mi_telegram_verificar(db: Session = Depends(get_db), usuario: Usuario = Depends(persona_cliente)):
+    _cuenta_propia(usuario)
+    db.refresh(usuario)
+    if not bot_telegram.verificar_usuario(db, usuario):
+        raise HTTPException(status_code=400, detail="Todavía no recibimos el código en Telegram. Ábrelo con el enlace y pulsa Iniciar")
+    return bot_telegram.estado_usuario(usuario)
+
+
+@app.delete("/api/mi-telegram")
+def mi_telegram_desvincular(db: Session = Depends(get_db), usuario: Usuario = Depends(persona_cliente)):
+    _cuenta_propia(usuario)
+    bot_telegram.desvincular(usuario)
+    db.commit()
+    return bot_telegram.estado_usuario(usuario)
 
 
 # ---------------------------------------------------------------------------
@@ -2376,10 +2614,9 @@ def consultar_cierre(
 
 
 def _datos_reporte(db: Session, lote_id: int, usuario: Usuario):
+    """Datos del reporte del lote. Sin cierre, es el reporte del lote en curso (al día, sin la parte de venta)."""
     lote = _cargar_lote(db, lote_id, usuario)
     cierre = db.query(CierreLote).filter(CierreLote.lote_id == lote_id).first()
-    if cierre is None:
-        raise HTTPException(status_code=400, detail="Debe cerrar el lote antes de generar el reporte")
     registros = (
         db.query(RegistroDiario)
         .filter(RegistroDiario.lote_id == lote_id)

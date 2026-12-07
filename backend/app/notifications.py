@@ -17,12 +17,13 @@ from urllib.request import Request, urlopen
 from dotenv import load_dotenv
 from sqlalchemy.orm import Session
 
-from . import alertas_correo
-from .models import Alerta, Organizacion
+from . import alertas_correo, evidencias
+from .models import Alerta, FotoGalpon, Organizacion
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 MINUTOS_CODIGO = 30
+MINUTOS_FOTO = 10  # una alerta de ambiente lleva la foto de la cámara si es de estos últimos minutos
 TIPOS = {"SALUD": "Salud", "RECORDATORIO": "Vacuna", "AMBIENTE": "Ambiente", "CRECIMIENTO": "Crecimiento", "VISITA": "Visita del veterinario", "ALIMENTO": "Alimento"}
 
 
@@ -38,19 +39,42 @@ def bot_configurado() -> bool:
     return bool(_token())
 
 
-def _llamar(metodo: str, datos: dict | None = None) -> tuple[bool, dict | str]:
-    """Llama a la API de Telegram. Devuelve (ok, resultado) o (False, mensaje de error)."""
+def _multipart(datos: dict, campo: str, contenido: bytes, tipo: str) -> tuple[bytes, str]:
+    limite = "avismart" + secrets.token_hex(12)
+    partes = [
+        f'--{limite}\r\nContent-Disposition: form-data; name="{clave}"\r\n\r\n{valor}\r\n'.encode("utf-8")
+        for clave, valor in datos.items()
+    ]
+    extension = {"image/png": "png", "image/webp": "webp"}.get(tipo, "jpg")
+    partes.append(
+        f'--{limite}\r\nContent-Disposition: form-data; name="{campo}"; filename="galpon.{extension}"\r\n'
+        f"Content-Type: {tipo}\r\n\r\n".encode("utf-8") + contenido + b"\r\n"
+    )
+    partes.append(f"--{limite}--\r\n".encode("utf-8"))
+    return b"".join(partes), f"multipart/form-data; boundary={limite}"
+
+
+def _llamar(
+    metodo: str, datos: dict | None = None, archivo: tuple[str, bytes, str] | None = None, espera: int | None = None
+) -> tuple[bool, dict | str]:
+    """Llama a la API de Telegram. Devuelve (ok, resultado) o (False, mensaje de error).
+    archivo = (campo, contenido, tipo MIME) para enviar una foto. espera = segundos máximos (la escucha del bot
+    deja la conexión abierta hasta que llega un mensaje)."""
     token = _token()
     if not token:
         return False, "El bot de Telegram no está configurado"
+    if archivo:
+        cuerpo, tipo_contenido = _multipart(datos or {}, *archivo)
+    else:
+        cuerpo, tipo_contenido = json.dumps(datos or {}).encode("utf-8"), "application/json"
     solicitud = Request(
         f"https://api.telegram.org/bot{token}/{metodo}",
-        data=json.dumps(datos or {}).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        data=cuerpo,
+        headers={"Content-Type": tipo_contenido},
         method="POST",
     )
     try:
-        with urlopen(solicitud, timeout=8) as respuesta:
+        with urlopen(solicitud, timeout=espera or (20 if archivo else 8)) as respuesta:
             contenido = json.loads(respuesta.read().decode("utf-8"))
         if contenido.get("ok"):
             return True, contenido.get("result")
@@ -65,11 +89,33 @@ def _llamar(metodo: str, datos: dict | None = None) -> tuple[bool, dict | str]:
         return False, str(error)[:500]
 
 
-def _enviar(texto: str, chat_id: str) -> tuple[bool, str]:
+def _enviar(texto: str, chat_id: str, foto: tuple[bytes, str] | None = None) -> tuple[bool, str]:
+    """Envía el texto; con foto, va como pie de la imagen. Si la foto no se puede enviar, se manda solo el texto."""
     if not chat_id:
         return False, "No hay un chat de Telegram vinculado"
+    if foto:
+        ok, _ = _llamar("sendPhoto", {"chat_id": chat_id, "caption": texto[:1024]}, ("photo", *foto))
+        if ok:
+            return True, ""
     ok, resultado = _llamar("sendMessage", {"chat_id": chat_id, "text": texto})
     return (True, "") if ok else (False, str(resultado))
+
+
+def _foto_del_momento(db: Session, alerta: Alerta) -> tuple[bytes, str, datetime] | None:
+    """Última foto de la cámara del galpón si es de los últimos minutos: la captura del momento de la alerta."""
+    if alerta.tipo != "AMBIENTE" or not alerta.lote:
+        return None
+    foto = (
+        db.query(FotoGalpon).filter(FotoGalpon.galpon_id == alerta.lote.galpon_id)
+        .order_by(FotoGalpon.fecha_hora.desc()).first()
+    )
+    if foto is None or datetime.now() - foto.fecha_hora > timedelta(minutes=MINUTOS_FOTO):
+        return None
+    ruta = evidencias.carpeta() / foto.ruta
+    try:
+        return ruta.read_bytes(), foto.tipo, foto.fecha_hora
+    except OSError:
+        return None
 
 
 @lru_cache(maxsize=1)
@@ -104,7 +150,10 @@ def notificar_alertas(db: Session, alertas: list[Alerta]) -> None:
             f"{lote.galpon.granja.nombre} · {lote.galpon.nombre} · {lote.linea}\n"
             f"{alerta.mensaje}"
         )
-        ok, error = _enviar(texto, chat)
+        captura = _foto_del_momento(db, alerta)
+        if captura:
+            texto += f"\n\nFoto del galpón a las {captura[2]:%H:%M}."
+        ok, error = _enviar(texto, chat, captura[:2] if captura else None)
         alerta.notificacion_estado = "ENVIADA" if ok else "FALLIDA"
         alerta.notificacion_error = error
         alerta.notificada_en = datetime.now() if ok else None
@@ -140,26 +189,43 @@ def generar_codigo(organizacion: Organizacion) -> dict:
     }
 
 
+def nombre_chat(chat: dict) -> str:
+    return (chat.get("title") or " ".join(
+        x for x in (chat.get("first_name"), chat.get("last_name")) if x
+    ) or chat.get("username") or "Chat de Telegram")[:120]
+
+
+def vincular_chat_organizacion(organizacion: Organizacion, chat: dict) -> None:
+    """Guarda el chat que envió el código del cliente: ahí llegan sus alertas."""
+    organizacion.telegram_chat_id = str(chat.get("id"))
+    organizacion.telegram_chat_nombre = nombre_chat(chat)
+    organizacion.telegram_vinculado_en = datetime.now()
+    organizacion.telegram_codigo = None
+    organizacion.telegram_codigo_expira = None
+    _enviar(f"AviSmart: este chat quedó vinculado a {organizacion.nombre}. Aquí llegarán las alertas de tus lotes.", organizacion.telegram_chat_id)
+
+
 def verificar_codigo(organizacion: Organizacion) -> tuple[bool, str]:
-    """Busca en los mensajes recientes del bot el código del cliente y guarda ese chat."""
+    """Revisa si el chat del cliente ya quedó vinculado con su código.
+
+    Con el bot escuchando, él mismo vincula el chat apenas llega el código. Sin escucha (o en las pruebas), se
+    buscan los mensajes recientes del bot."""
+    from . import bot_telegram
+
     codigo = organizacion.telegram_codigo
+    if not codigo and organizacion.telegram_chat_id:
+        return True, organizacion.telegram_chat_nombre or "Chat de Telegram"
     if not codigo or not organizacion.telegram_codigo_expira or organizacion.telegram_codigo_expira < datetime.now():
         return False, "El código venció o no existe. Genera uno nuevo"
+    if bot_telegram.escuchando():
+        return False, "Todavía no recibimos el código en Telegram. Envíalo al bot y vuelve a intentar"
     ok, actualizaciones = _llamar("getUpdates", {"allowed_updates": ["message"], "limit": 100})
     if not ok:
         return False, f"No se pudo consultar Telegram: {actualizaciones}"
     for actualizacion in reversed(actualizaciones or []):
         mensaje = actualizacion.get("message") or {}
         if codigo in (mensaje.get("text") or ""):
-            chat = mensaje.get("chat") or {}
-            organizacion.telegram_chat_id = str(chat.get("id"))
-            organizacion.telegram_chat_nombre = (chat.get("title") or " ".join(
-                x for x in (chat.get("first_name"), chat.get("last_name")) if x
-            ) or chat.get("username") or "Chat de Telegram")[:120]
-            organizacion.telegram_vinculado_en = datetime.now()
-            organizacion.telegram_codigo = None
-            organizacion.telegram_codigo_expira = None
-            _enviar(f"AviSmart: este chat quedó vinculado a {organizacion.nombre}. Aquí llegarán las alertas de tus lotes.", organizacion.telegram_chat_id)
+            vincular_chat_organizacion(organizacion, mensaje.get("chat") or {})
             return True, organizacion.telegram_chat_nombre
     return False, "Todavía no vemos el código en Telegram. Envíalo al bot y vuelve a intentar"
 
@@ -169,11 +235,22 @@ def probar_organizacion(organizacion: Organizacion) -> tuple[bool, str]:
 
 
 # ------------------------------------------------------------------ canal de la plataforma
+@lru_cache(maxsize=4)
+def _nombre_chat_cache(token: str, chat_id: str) -> str | None:
+    ok, chat = _llamar("getChat", {"chat_id": chat_id})
+    if not ok or not isinstance(chat, dict):
+        return None
+    return chat.get("title") or " ".join(x for x in (chat.get("first_name"), chat.get("last_name")) if x) or chat.get("username")
+
+
 def estado_telegram() -> dict:
+    configurado = bool(_token() and _chat_plataforma())
     return {
         "canal": "Telegram",
-        "configurado": bool(_token() and _chat_plataforma()),
+        "configurado": configurado,
         "chat_configurado": bool(_chat_plataforma()),
+        "bot_usuario": usuario_bot() if configurado else None,
+        "chat_nombre": _nombre_chat_cache(_token(), _chat_plataforma()) if configurado else None,
     }
 
 

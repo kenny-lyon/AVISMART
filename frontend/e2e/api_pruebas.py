@@ -42,6 +42,7 @@ import uvicorn  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.db import SessionLocal  # noqa: E402
+from app.inventario import crear_inicial as crear_bodega_inicial  # noqa: E402
 from app.logic import peso_esperado  # noqa: E402
 from app.main import app  # noqa: E402  (al importarse prepara la base: migraciones)
 from app.models import Galpon, Granja, Organizacion, Usuario  # noqa: E402
@@ -69,6 +70,7 @@ def sembrar() -> None:
     db.flush()
     galpon = Galpon(granja_id=granja.id, nombre="Galpón 01", capacidad=5000)
     db.add(galpon)
+    crear_bodega_inicial(db, granja)  # «Almacén de sacos» de 50 kg, como toda granja nueva
     db.commit()
     galpon_id = galpon.id
     db.close()
@@ -87,7 +89,7 @@ def sembrar() -> None:
     for dia in range(1, 19):  # hasta anteayer
         r = c.post(f"/api/lotes/{lote_id}/registros", headers=h, json={
             "fecha": (date.today() - timedelta(days=20 - dia)).isoformat(), "mortalidad": 3, "alimento_kg": round(40 + dia * 9, 1),
-            "agua_l": round(80 + dia * 18, 1), "peso_muestra_g": peso_esperado(dia, "Cobb 500") if dia % 3 == 0 else None})
+            "agua_l": round(80 + dia * 18, 1), "peso_muestra_g": peso_esperado(dia, "Cobb 500")})  # pesaje diario
         assert r.status_code == 200, r.text
 
 

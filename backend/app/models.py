@@ -16,6 +16,7 @@ class Organizacion(Base):
     estado: Mapped[str] = mapped_column(String(20), default="ACTIVA")
     creada_en: Mapped[datetime] = mapped_column(DateTime)
     solicitud_id: Mapped[int | None] = mapped_column(ForeignKey("solicitudes_contacto.id"), nullable=True)
+    ruc: Mapped[str | None] = mapped_column(String(11), nullable=True)  # para el reporte a SUNAT
     # Chat de Telegram propio del cliente (sus alertas solo van ahí).
     telegram_chat_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     telegram_chat_nombre: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -49,6 +50,13 @@ class Usuario(Base):
     correo_alterno: Mapped[str | None] = mapped_column(String(160), nullable=True)
     # Alertas por correo: {"activo": bool, "tipos": [...]}. Vacío = lo que corresponde a su rol.
     alertas_correo: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Chat privado de Telegram de la persona: registra y consulta por el bot con los permisos de su rol.
+    telegram_chat_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    telegram_vinculado_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    telegram_codigo: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    telegram_codigo_expira: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Conversación en curso con el bot (JSON): qué pregunta espera y los datos anotados hasta ahora.
+    telegram_estado: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     organizacion: Mapped[Organizacion | None] = relationship(back_populates="usuarios")
     registros: Mapped[list["RegistroDiario"]] = relationship(back_populates="usuario")
@@ -131,6 +139,8 @@ class Granja(Base):
     longitud: Mapped[float | None] = mapped_column(Float, nullable=True)
     # Metros sobre el nivel del mar, según las coordenadas: principal factor de riesgo de ascitis.
     altitud_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Número de registro o autorización sanitaria de la granja ante SENASA.
+    registro_senasa: Mapped[str | None] = mapped_column(String(40), nullable=True)
     organizacion_id: Mapped[int | None] = mapped_column(ForeignKey("organizaciones.id"), nullable=True, index=True)
     organizacion: Mapped[Organizacion | None] = relationship(back_populates="granjas")
     galpones: Mapped[list["Galpon"]] = relationship(back_populates="granja")
@@ -149,6 +159,8 @@ class Galpon(Base):
     # Sensor IoT del galpón: resumen SHA-256 de su clave (la clave no se guarda) y último envío recibido.
     sensor_clave_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     sensor_ultimo_envio: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Bodega de la que saca alimento; vacío = la primera bodega activa de la granja.
+    bodega_id: Mapped[int | None] = mapped_column(ForeignKey("bodegas.id"), nullable=True)
     granja: Mapped[Granja] = relationship(back_populates="galpones")
     lotes: Mapped[list["Lote"]] = relationship(back_populates="galpon")
     lecturas: Mapped[list["LecturaAmbiental"]] = relationship(back_populates="galpon")
@@ -224,6 +236,9 @@ class RegistroDiario(Base):
     peso_muestra_g: Mapped[float] = mapped_column(Float)
     # Fase de alimento que se dio ese día (Preinicio, Inicio, Crecimiento, Acabado o Retiro).
     fase_alimento: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # Bodega de la que salió ese alimento (fija al guardar) y, si se anotó así, cuántos sacos fueron.
+    bodega_id: Mapped[int | None] = mapped_column(ForeignKey("bodegas.id"), nullable=True, index=True)
+    alimento_sacos: Mapped[float | None] = mapped_column(Float, nullable=True)
     # De las bajas del día, cuántas se sacrificaron por débiles o cojas (el resto murió solo).
     descartadas: Mapped[int] = mapped_column(Integer, default=0)
     horas_luz: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -233,6 +248,8 @@ class RegistroDiario(Base):
     uniformidad_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     # Pesos de la muestra en JSON: {"mixto": [...]}, {"machos": [...], "hembras": [...]} o {"grupos": [{"aves", "kg"}]}.
     muestra_pesos: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Cuándo se guardó: marca el plazo de 24 h para corregirlo sin trámite. Vacío en los registros anteriores.
+    creado_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     lote: Mapped[Lote] = relationship(back_populates="registros")
     usuario: Mapped[Usuario] = relationship(back_populates="registros")
 
@@ -522,19 +539,54 @@ class VisitaTecnica(Base):
     realizada_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class EntregaAlimento(Base):
-    """Alimento que llegó a la granja para un lote. El consumo sale del registro diario."""
+class Bodega(Base):
+    """Lugar de la granja donde se guarda el alimento. Hoy solo almacenes de sacos; el tipo SILO queda para después.
+    Cada galpón saca de una bodega; el consumo es el que anota el registro diario."""
 
-    __tablename__ = "entregas_alimento"
+    __tablename__ = "bodegas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    granja_id: Mapped[int] = mapped_column(ForeignKey("granjas.id"), index=True)
+    nombre: Mapped[str] = mapped_column(String(80))
+    tipo: Mapped[str] = mapped_column(String(10), default="SACOS")
+    kg_por_saco: Mapped[float] = mapped_column(Float, default=50)
+    capacidad_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    activa: Mapped[int] = mapped_column(Integer, default=1)
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class MovimientoBodega(Base):
+    """Ingreso de alimento a una bodega (compra) o ajuste por conteo físico (merma, sacos rotos).
+    Las salidas no se guardan aquí: son el consumo de los registros diarios que sacan de esta bodega."""
+
+    __tablename__ = "movimientos_bodega"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bodega_id: Mapped[int] = mapped_column(ForeignKey("bodegas.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(10))  # INGRESO o AJUSTE
+    fecha: Mapped[date] = mapped_column(Date)
+    fase: Mapped[str] = mapped_column(String(30))  # Preinicio, Inicio, Crecimiento, Acabado o Retiro
+    kg: Mapped[float] = mapped_column(Float)  # en un ajuste, negativo si faltaba alimento
+    sacos: Mapped[float | None] = mapped_column(Float, nullable=True)
+    costo_total: Mapped[float | None] = mapped_column(Float, nullable=True)  # S/, solo en ingresos
+    proveedor: Mapped[str] = mapped_column(String(120), default="")
+    guia: Mapped[str] = mapped_column(String(40), default="")
+    detalle: Mapped[str] = mapped_column(String(300), default="")
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class GastoLote(Base):
+    """Gasto de la campaña que no es pollito ni alimento: sanidad, calefacción, cama, sueldos, etc. Solo lo ve el productor."""
+
+    __tablename__ = "gastos_lote"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     lote_id: Mapped[int] = mapped_column(ForeignKey("lotes.id"), index=True)
     fecha: Mapped[date] = mapped_column(Date)
-    fase: Mapped[str] = mapped_column(String(30))  # Preinicio, Inicio, Crecimiento, Acabado o Retiro
-    kg: Mapped[float] = mapped_column(Float)
-    costo_total: Mapped[float | None] = mapped_column(Float, nullable=True)  # S/, si se conoce
-    proveedor: Mapped[str] = mapped_column(String(120), default="")
-    guia: Mapped[str] = mapped_column(String(40), default="")
+    categoria: Mapped[str] = mapped_column(String(20))
+    monto: Mapped[float] = mapped_column(Float)
+    detalle: Mapped[str] = mapped_column(String(200), default="")
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     creada_en: Mapped[datetime] = mapped_column(DateTime)
 
@@ -568,7 +620,11 @@ class FotoGalpon(Base):
 
 
 class RevisionBajas(Base):
-    """Dictamen del veterinario sobre las bajas de un día: normal, requiere visita o posible brote."""
+    """Dictamen del veterinario sobre las bajas de un día: normal, requiere visita o posible brote.
+
+    La causa se determina en dos pasos: primero la probable y cómo se confirmará (por las fotos y el reporte del
+    personal, con pruebas de laboratorio o con una visita al galpón); al llegar el resultado o hacer la visita, el
+    veterinario confirma la causa. Por las fotos queda confirmada en el acto."""
 
     __tablename__ = "revisiones_bajas"
 
@@ -577,10 +633,57 @@ class RevisionBajas(Base):
     lote_id: Mapped[int] = mapped_column(ForeignKey("lotes.id"), index=True)
     veterinario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     dictamen: Mapped[str] = mapped_column(String(20))  # NORMAL · VISITA · BROTE
-    causa: Mapped[str] = mapped_column(String(80))
+    causa: Mapped[str] = mapped_column(String(80))  # causa probable
     observaciones: Mapped[str] = mapped_column(Text, default="")
     fecha_visita: Mapped[date | None] = mapped_column(Date, nullable=True)
     creada_en: Mapped[datetime] = mapped_column(DateTime)
+    metodo: Mapped[str] = mapped_column(String(20), default="FOTOS")  # FOTOS · LABORATORIO · VISITA
+    estado_causa: Mapped[str] = mapped_column(String(12), default="CONFIRMADA")  # PROBABLE · CONFIRMADA
+    causa_confirmada: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    confirmacion: Mapped[str] = mapped_column(Text, default="")  # qué mostró el laboratorio o la visita
+    confirmada_en: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    confirmada_por: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    muestra_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # muestra de laboratorio de estas bajas
+    visita_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # visita programada por estas bajas
+
+
+class EnvioBajas(Base):
+    """Bajas de un día que el operario o el productor envía al veterinario, con lo que observó en las aves."""
+
+    __tablename__ = "envios_bajas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registro_id: Mapped[int] = mapped_column(ForeignKey("registros_diarios.id"), unique=True, index=True)
+    lote_id: Mapped[int] = mapped_column(ForeignKey("lotes.id"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    signos: Mapped[str] = mapped_column(Text, default="[]")  # JSON: lista de signos observados
+    observacion: Mapped[str] = mapped_column(Text, default="")
+    enviado_en: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Comprobante(Base):
+    """Comprobante de pago de una compra o una venta (factura, boleta…), para el reporte a SUNAT.
+
+    No guarda montos: el monto es el de la operación de origen (pollitos del lote, ingreso de alimento a la bodega,
+    gasto del lote o venta del cierre). Aquí van el documento y si la operación lleva IGV."""
+
+    __tablename__ = "comprobantes"
+    __table_args__ = (UniqueConstraint("origen", "origen_id", name="uq_comprobantes_origen"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organizacion_id: Mapped[int] = mapped_column(ForeignKey("organizaciones.id"), index=True)
+    origen: Mapped[str] = mapped_column(String(12))  # POLLITOS · ALIMENTO · GASTO · VENTA
+    origen_id: Mapped[int] = mapped_column(Integer)
+    tipo: Mapped[str] = mapped_column(String(2))  # código SUNAT: 01 factura, 03 boleta, 02 recibo por honorarios, 04 liquidación de compra, 12 ticket
+    serie: Mapped[str] = mapped_column(String(4))
+    numero: Mapped[str] = mapped_column(String(8))
+    fecha_emision: Mapped[date] = mapped_column(Date)
+    doc_tipo: Mapped[str] = mapped_column(String(1), default="")  # 6 RUC · 1 DNI · vacío
+    doc_numero: Mapped[str] = mapped_column(String(11), default="")
+    razon_social: Mapped[str] = mapped_column(String(160), default="")
+    igv: Mapped[str] = mapped_column(String(10))  # GRAVADO (el total incluye 18 %) · EXONERADO · INAFECTO
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creado_en: Mapped[datetime] = mapped_column(DateTime)
 
 
 class AdjuntoLote(Base):
@@ -604,3 +707,21 @@ class AdjuntoLote(Base):
     subido_por: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     subido_en: Mapped[datetime] = mapped_column(DateTime)
 
+
+
+class CorreccionRegistro(Base):
+    """Cada cambio a un registro diario ya guardado: qué campos (antes y después), quién, cuándo y por qué.
+    El registro queda con los valores nuevos; esta tabla es su historial y no se modifica."""
+
+    __tablename__ = "correcciones_registro"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registro_id: Mapped[int] = mapped_column(ForeignKey("registros_diarios.id"), index=True)
+    lote_id: Mapped[int] = mapped_column(ForeignKey("lotes.id"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
+    # JSON {campo: [antes, después]}.
+    cambios: Mapped[str] = mapped_column(Text)
+    motivo: Mapped[str] = mapped_column(Text, default="")
+    # 1 = pasadas las 24 h: la hizo el productor con motivo obligatorio.
+    fuera_de_plazo: Mapped[int] = mapped_column(Integer, default=0)

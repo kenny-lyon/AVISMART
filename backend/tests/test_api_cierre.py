@@ -94,6 +94,13 @@ class CierreApiTest(unittest.TestCase):
         }
 
     def test_cierra_lote_y_genera_ambos_reportes(self):
+        estandar = self.client.get(f"/api/lotes/{self.lote_id}/panel", headers=self.headers).json()["estandar"]
+        self.assertTrue(estandar["disponible"])
+        panel = self.client.get(f"/api/lotes/{self.lote_id}/panel", headers=self.headers).json()
+        self.assertIn("fcr_ajustado", panel)
+        if panel["fcr"]:
+            self.assertLessEqual(panel["fcr_ajustado"], panel["fcr"])
+        self.assertIn("Performance Objectives", estandar["fuente"])
         respuesta = self.client.post(
             f"/api/lotes/{self.lote_id}/cerrar",
             json=self.datos_cierre(),
@@ -115,6 +122,18 @@ class CierreApiTest(unittest.TestCase):
         self.assertTrue(pdf.content.startswith(b"%PDF"))
         self.assertEqual(excel.status_code, 200, excel.text[:200])
         self.assertTrue(excel.content.startswith(b"PK"))
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        libro = load_workbook(BytesIO(excel.content))
+        self.assertIn("Estándar de la línea", libro.sheetnames)
+        self.assertIn("Bajas por causa", libro.sheetnames)
+        self.assertIn("Meta del veterinario", " ".join(str(c.value) for fila in libro["Mortalidad por edad"].iter_rows() for c in fila if c.value))
+        etiquetas = [fila[0].value for fila in libro["Cierre"].iter_rows()]
+        self.assertIn("FCR ajustado por mortalidad", etiquetas)
+        self.assertIn("FCR común (sin ajustar)", etiquetas)
+        self.assertIn("los manuales no publican un objetivo", " ".join(str(c.value) for fila in libro["Estándar de la línea"].iter_rows() for c in fila if c.value))
 
         segundo = self.client.post(
             f"/api/lotes/{self.lote_id}/cerrar",

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, fecha, num } from "../api";
 import { Ayuda, Estado, PageHeader, Panel, Tabs, Vacio, mensajeError } from "../components/ui";
+import { ExportarTodo } from "../components/Descargas";
 
 type Campana = {
   lote_id: number; granja: string; galpon: string; linea: string; fecha_ingreso: string; fecha_cierre: string | null; en_curso: boolean;
-  dias: number; aves_iniciales: number; mortalidad_pct: number; fcr: number | null; epef: number | null; peso_venta_g: number;
+  dias: number; aves_iniciales: number; mortalidad_pct: number; fcr_ajustado: number | null; fcr: number | null; epef: number | null; peso_venta_g: number;
   uniformidad_pct: number | null; aves_vendidas: number | null; ingreso: number | null; costos: number | null; margen: number | null;
   costo_kg: number | null; margen_ave: number | null; rendimiento_canal_pct: number | null; ti100: number;
 };
@@ -12,12 +13,13 @@ type Grupo = { grupo: string; campanas: number; margen_total: number } & Record<
 /** economia = false para el veterinario: ve lo productivo y sanitario, sin costos ni márgenes. */
 type Datos = { campanas: Campana[]; por_galpon: Grupo[]; por_linea: Grupo[]; mejor_es_mayor: Record<Metrica, boolean>; economia: boolean };
 const ECONOMICAS: Metrica[] = ["margen_ave", "costo_kg"];
-type Metrica = "margen_ave" | "epef" | "fcr" | "mortalidad_pct" | "peso_venta_g" | "costo_kg" | "uniformidad_pct" | "rendimiento_canal_pct" | "ti100";
+type Metrica = "margen_ave" | "epef" | "fcr_ajustado" | "fcr" | "mortalidad_pct" | "peso_venta_g" | "costo_kg" | "uniformidad_pct" | "rendimiento_canal_pct" | "ti100";
 
 const METRICAS: { id: Metrica; label: string; formato: (v: number) => string; ayuda: string }[] = [
   { id: "margen_ave", label: "Margen por ave", formato: (v) => `S/ ${num(v, 2)}`, ayuda: "Ganancia de la campaña dividida entre las aves vendidas." },
   { id: "epef", label: "EPEF", formato: (v) => num(v, 0), ayuda: "Índice europeo de eficiencia: junta viabilidad, peso, edad y conversión. Sobre 350 es bueno en altura." },
-  { id: "fcr", label: "Conversión (FCR)", formato: (v) => num(v, 2), ayuda: "Kilos de alimento por kilo de peso ganado. Menos es mejor." },
+  { id: "fcr_ajustado", label: "Conversión (FCR)", formato: (v) => num(v, 2), ayuda: "Kilos de alimento por kilo de peso ganado, ajustado por mortalidad: cuenta también lo que habían ganado las aves que murieron. Mide cuánto aprovechan el alimento las aves. Menos es mejor." },
+  { id: "fcr", label: "FCR común", formato: (v) => num(v, 2), ayuda: "Kilos de alimento por kilo de peso ganado por las aves vivas, sin ajustar: el alimento de las aves que murieron cuenta como perdido. Es el que usa el EPEF. Menos es mejor." },
   { id: "mortalidad_pct", label: "Mortalidad", formato: (v) => `${num(v, 2)} %`, ayuda: "Bajas de toda la campaña sobre las aves que entraron. Menos es mejor." },
   { id: "peso_venta_g", label: "Peso de venta", formato: (v) => `${num(v)} g`, ayuda: "Peso promedio por ave vendida (o el último pesaje si la campaña sigue en curso)." },
   { id: "costo_kg", label: "Costo por kg", formato: (v) => `S/ ${num(v, 2)}`, ayuda: "Costos totales sobre los kilos vendidos. Menos es mejor." },
@@ -56,7 +58,11 @@ export default function Comparativo() {
 
   return (
     <>
-      <PageHeader titulo="Comparativo de campañas" descripcion="Cada lote lado a lado para ver qué galpón y qué línea genética rinden mejor. Los promedios usan solo campañas cerradas." />
+      <PageHeader
+        titulo="Comparativo de campañas"
+        descripcion="Cada lote lado a lado para ver qué galpón y qué línea genética rinden mejor. Los promedios usan solo campañas cerradas."
+        acciones={datos.campanas.length > 0 && <ExportarTodo />}
+      />
 
       {datos.campanas.length === 0 ? (
         <Panel><Vacio icono="grafico" titulo="Todavía no hay campañas" texto="Abre un lote y ciérralo con su resultado económico para empezar a comparar." /></Panel>
@@ -95,8 +101,8 @@ export default function Comparativo() {
               <table>
                 <thead>
                   <tr>
-                    <th style={{ minWidth: 230 }}>Campaña</th><th>Estado</th><th className="num">Días</th><th className="num">Mortalidad</th><th className="num">FCR</th>
-                    <th className="num">EPEF</th><th className="num">Peso (g)</th><th className="num">Uniformidad</th>
+                    <th style={{ minWidth: 230 }}>Campaña</th><th>Estado</th><th className="num">Días</th><th className="num">Mortalidad</th><th className="num" title="Ajustado por mortalidad">FCR</th>
+                    <th className="num" title="Sin ajustar">FCR común</th><th className="num">EPEF</th><th className="num">Peso (g)</th><th className="num">Uniformidad</th>
                     {eco && <><th className="num">Costo/kg</th><th className="num">Margen</th><th className="num">Margen/ave</th></>}
                     <th className="num">Canal</th><th className="num">Antibióticos</th>
                   </tr>
@@ -108,6 +114,7 @@ export default function Comparativo() {
                       <td>{c.en_curso ? <Estado valor="ACTIVO" texto="En curso" /> : <Estado valor="CERRADO" texto="Cerrada" />}</td>
                       <td className="num">{c.dias}</td>
                       <td className="num">{num(c.mortalidad_pct, 2)} %</td>
+                      <td className="num">{celda(c.fcr_ajustado, (v) => num(v, 2))}</td>
                       <td className="num">{celda(c.fcr, (v) => num(v, 2))}</td>
                       <td className="num">{celda(c.epef, (v) => num(v, 0))}</td>
                       <td className="num">{num(c.peso_venta_g)}</td>
@@ -144,7 +151,7 @@ export default function Comparativo() {
                   <thead>
                     <tr>
                       <th>{agrupar === "por_galpon" ? "Galpón" : "Línea"}</th><th className="num">Campañas</th><th className="num">Mortalidad</th>
-                      <th className="num">FCR</th><th className="num">EPEF</th><th className="num">Peso (g)</th>
+                      <th className="num" title="Ajustado por mortalidad">FCR</th><th className="num" title="Sin ajustar">FCR común</th><th className="num">EPEF</th><th className="num">Peso (g)</th>
                       {eco ? <><th className="num">Costo/kg</th><th className="num">Margen/ave</th><th className="num">Margen total</th></> : <th className="num">Antibióticos</th>}
                     </tr>
                   </thead>
@@ -154,6 +161,7 @@ export default function Comparativo() {
                         <td><strong>{g.grupo}</strong></td>
                         <td className="num">{g.campanas}</td>
                         <td className="num">{celda(g.mortalidad_pct, (v) => `${num(v, 2)} %`)}</td>
+                        <td className="num">{celda(g.fcr_ajustado, (v) => num(v, 2))}</td>
                         <td className="num">{celda(g.fcr, (v) => num(v, 2))}</td>
                         <td className="num">{celda(g.epef, (v) => num(v, 0))}</td>
                         <td className="num">{celda(g.peso_venta_g, (v) => num(v))}</td>

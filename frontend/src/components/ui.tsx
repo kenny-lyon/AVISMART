@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Toaster, sileo } from "sileo";
 
 /* ---------------------------------------------------------------- Íconos */
 
@@ -35,6 +36,8 @@ const PATHS = {
   papelera: "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6",
   flecha: "M5 12h14M13 6l6 6-6 6",
   calendario: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  bodega: "M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10",
+  dinero: "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.2-4.5 3 2 2.7 4.5 3.2 4.5 1.5 4.5 3.3-2 3-4.5 3-4.5-1.3-4.5-3",
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -271,27 +274,20 @@ export function DrawerForm({ abierto, titulo, descripcion, onCerrar, onGuardar, 
 
 /* --------------------------------------------------------- Avisos */
 
-type Toast = { id: number; texto: string; tono: "ok" | "riesgo" };
-const ToastContext = createContext<(texto: string, tono?: Toast["tono"]) => void>(() => undefined);
+type TonoToast = "ok" | "riesgo";
+const ToastContext = createContext<(texto: string, tono?: TonoToast) => void>(() => undefined);
 
+/** Mensajes breves que aparecen unos segundos (librería sileo). Título corto y el mensaje completo debajo. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const avisar = useCallback((texto: string, tono: Toast["tono"] = "ok") => {
-    const id = Date.now() + Math.random();
-    setToasts((lista) => [...lista, { id, texto, tono }]);
-    window.setTimeout(() => setToasts((lista) => lista.filter((t) => t.id !== id)), 4500);
+  const avisar = useCallback((texto: string, tono: TonoToast = "ok") => {
+    const mostrar = tono === "ok" ? sileo.success : sileo.error;
+    mostrar({ title: tono === "ok" ? "Listo" : "Atención", description: texto, duration: 5000 });
   }, []);
   return (
     <ToastContext.Provider value={avisar}>
       {children}
-      <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.tono}`}>
-            <Icon name={t.tono === "ok" ? "check" : "aviso"} />
-            <span>{t.texto}</span>
-          </div>
-        ))}
-      </div>
+      {/* fill: el verde oscuro de la marca (--forest); va como color fijo porque sileo lo usa en un atributo SVG. */}
+      <Toaster position="bottom-right" theme="light" options={{ fill: "#102f25" }} />
     </ToastContext.Provider>
   );
 }

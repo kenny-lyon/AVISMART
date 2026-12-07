@@ -7,5 +7,7 @@ __pycache__
 .env
 backend/adjuntos/
 backend/respaldos/
+backend/ml/salidas/
+documentacion general/manuales_lineas/*.pdf
 frontend/e2e-informe/
 frontend/e2e-resultados/

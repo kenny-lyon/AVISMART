@@ -7,6 +7,7 @@ import { useLote } from "../lote";
 type Pendientes = {
   bajas: number; bajas_prioritarias: number; vacunas_por_aprobar: number; vacunas_por_revisar: number;
   tratamientos_por_validar: number; alertas_salud: number; oximetria: number; laboratorio: number; bioseguridad: number;
+  causas_por_confirmar: number;
 };
 type LoteBandeja = {
   lote_id: number; granja: string; galpon: string; linea: string; dia_vida: number; aves_vivas: number; mortalidad_pct: number;
@@ -22,7 +23,8 @@ type Datos = {
 function tareas(l: LoteBandeja) {
   const p = l.pendientes;
   return [
-    p.bajas > 0 && { texto: `${p.bajas} día(s) con bajas sobre el umbral sin dictamen`, ruta: "/bajas", urgente: true, icono: "ave" as const },
+    p.bajas > 0 && { texto: `${p.bajas} día(s) con bajas por revisar (sobre el umbral o enviadas por el personal)`, ruta: "/bajas", urgente: true, icono: "ave" as const },
+    p.causas_por_confirmar > 0 && { texto: `${p.causas_por_confirmar} causa(s) de bajas por confirmar: ya está el resultado o la visita`, ruta: "/bajas?ver=confirmar", urgente: false, icono: "ave" as const },
     p.alertas_salud > 0 && { texto: `${p.alertas_salud} alerta(s) de salud abiertas`, ruta: "/alertas", urgente: true, icono: "alertas" as const },
     p.tratamientos_por_validar > 0 && { texto: `${p.tratamientos_por_validar} tratamiento(s) aplicados por validar`, ruta: "/sanidad?pestana=tratamientos", urgente: false, icono: "sanidad" as const },
     p.vacunas_por_aprobar > 0 && { texto: `${p.vacunas_por_aprobar} fecha(s) de vacuna por aprobar`, ruta: "/sanidad?pestana=vacunas", urgente: false, icono: "sanidad" as const },

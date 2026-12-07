@@ -1,0 +1,3 @@
+# Solo para el laboratorio de ML (carpeta ml/). El servidor de AviSmart no las necesita.
+-r requirements.txt
+scikit-learn==1.6.1

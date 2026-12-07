@@ -53,6 +53,9 @@ def seed(db: Session) -> None:
     granja = Granja(nombre="Granja de engorde Puno", ubicacion="Puno", organizacion_id=organizacion.id)
     db.add(granja)
     db.flush()
+    from .inventario import crear_inicial
+
+    crear_inicial(db, granja)
     galpon = Galpon(
         granja_id=granja.id,
         nombre="Galpón 1",

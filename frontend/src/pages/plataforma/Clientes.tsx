@@ -150,7 +150,7 @@ export default function Clientes() {
       >
         <Seccion titulo="Organización">
           <Campo label="Nombre del cliente" ancho ayuda="Empresa o granja avícola.">
-            <input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: textoDe(e, "lugar", form.nombre) })} required minLength={3} maxLength={LARGO_NOMBRE} />
+            <input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: textoDe(e, "empresa", form.nombre) })} required minLength={3} maxLength={LARGO_NOMBRE} />
           </Campo>
         </Seccion>
         <Seccion titulo="Productor responsable">

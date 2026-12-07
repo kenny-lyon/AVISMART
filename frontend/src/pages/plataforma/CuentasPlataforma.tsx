@@ -40,9 +40,16 @@ export default function CuentasPlataforma() {
         acciones={telegram && <Estado valor={telegram.configurado ? "ACTIVO" : "INACTIVO"} texto={telegram.configurado ? "Configurado" : "No configurado"} />}
       >
         {telegram?.configurado ? (
-          <button className="btn secondary" type="button" disabled={probando} onClick={probarTelegram}>
-            {probando ? "Enviando…" : "Enviar mensaje de prueba"}
-          </button>
+          <>
+            <dl className="ficha">
+              <dt>Bot</dt><dd>{telegram.bot_usuario ? `@${telegram.bot_usuario}` : "Sin respuesta de Telegram"}</dd>
+              <dt>Avisos a</dt><dd>{telegram.chat_nombre ?? "Chat de la plataforma"}</dd>
+            </dl>
+            <p className="muted" style={{ margin: "12px 0" }}>Si dejan de llegar los avisos, envía un mensaje de prueba para comprobar la conexión.</p>
+            <button className="btn secondary" type="button" disabled={probando} onClick={probarTelegram}>
+              {probando ? "Enviando…" : "Enviar mensaje de prueba"}
+            </button>
+          </>
         ) : (
           <p className="muted" style={{ margin: 0 }}>El canal de Telegram de la plataforma no está conectado. Al conectarlo, aquí podrás enviar un mensaje de prueba.</p>
         )}

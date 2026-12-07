@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, fecha, haceCuanto, num, type ClimaExterior, type Panel } from "../api";
+import { api, fecha, haceCuanto, num, type ClimaExterior, type CostosLote, type Panel, type RegistroDia } from "../api";
+import CostosResumen from "../components/CostosResumen";
+import CorregirRegistro, { dentroDelPlazo, puedeCorregir } from "../components/CorregirRegistro";
 import { useAuth } from "../auth";
 import { Ayuda, Campo, DrawerForm, Icon, PageHeader, Panel as Caja, Seccion, Vacio, mensajeError, useToast } from "../components/ui";
+import BajasPorCausa from "../components/BajasPorCausa";
+import { DescargasLote } from "../components/Descargas";
 import { useLote } from "../lote";
 import { valorCampo } from "../textos";
 import { EstadoSensor } from "../components/SensorGalpon";
 
-const DICTAMEN: Record<string, string> = { NORMAL: "Normal", VISITA: "Visita programada", BROTE: "Posible brote" };
+const SEGUNDOS_EN_VIVO = 60;
+
+const DICTAMEN: Record<string, string> ={ NORMAL: "Normal", VISITA: "Visita programada", BROTE: "Posible brote" };
 
 /** Fecha y hora local "AAAA-MM-DDTHH:MM" desplazada en días (para los límites del campo de hora). */
 function horaLocal(dias: number) {
@@ -23,16 +29,23 @@ export default function PanelPage() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState("");
   const [clima, setClima] = useState(false);
+  const [descargas, setDescargas] = useState(false);
   const [temp, setTemp] = useState("");
   const [humedad, setHumedad] = useState("");
   // Vacío = la lectura es de ahora.
   const [cuando, setCuando] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [exterior, setExterior] = useState<ClimaExterior | null>(null);
+  // Solo el productor ve los costos.
+  const [costos, setCostos] = useState<CostosLote | null>(null);
+
+  const [actualizado, setActualizado] = useState<Date | null>(null);
+  const [corrigiendo, setCorrigiendo] = useState<RegistroDia | null>(null);
 
   async function cargar() {
     if (!loteId) return;
     setPanel(await api<Panel>(`/lotes/${loteId}/panel`));
+    setActualizado(new Date());
   }
 
   useEffect(() => {
@@ -40,8 +53,29 @@ export default function PanelPage() {
     // El clima de la zona llega aparte: si el servicio externo tarda, el panel no espera.
     setExterior(null);
     if (loteId) api<ClimaExterior>(`/lotes/${loteId}/clima-exterior`).then(setExterior).catch(() => undefined);
+    setCostos(null);
+    if (loteId && usuario?.rol === "PRODUCTOR") api<CostosLote>(`/lotes/${loteId}/costos`).then(setCostos).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loteId]);
+
+  // En vivo: mientras el lote está en campaña y la pestaña se ve, el panel se actualiza solo (el sensor envía una
+  // lectura por minuto) y también al volver a la pestaña. Si una actualización falla, queda lo último mostrado.
+  const enCampana = panel?.lote.estado === "ACTIVO";
+  useEffect(() => {
+    if (!loteId || !enCampana) return;
+    const refrescar = () => {
+      if (document.visibilityState !== "visible") return;
+      cargar().catch(() => undefined);
+      if (usuario?.rol === "PRODUCTOR") api<CostosLote>(`/lotes/${loteId}/costos`).then(setCostos).catch(() => undefined);
+    };
+    const reloj = window.setInterval(refrescar, SEGUNDOS_EN_VIVO * 1000);
+    document.addEventListener("visibilitychange", refrescar);
+    return () => {
+      window.clearInterval(reloj);
+      document.removeEventListener("visibilitychange", refrescar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loteId, enCampana]);
 
   async function guardarClima() {
     if (!loteId) return;
@@ -70,6 +104,7 @@ export default function PanelPage() {
   const activo = panel.lote.estado === "ACTIVO";
   const puedeClima = activo && ["PRODUCTOR", "OPERARIO"].includes(rol);
   const puedeRegistrar = activo && ["PRODUCTOR", "OPERARIO"].includes(rol);
+  const puedeExportar = ["PRODUCTOR", "VETERINARIO"].includes(rol);
   // El último pesaje se compara con la curva del día en que se pesó, no con la de hoy.
   const pesaje = [...panel.serie].reverse().find((p) => p.peso != null) ?? null;
   const diferencia = pesaje?.peso ? (pesaje.peso / pesaje.esperado - 1) * 100 : 0;
@@ -90,13 +125,20 @@ export default function PanelPage() {
           panel.lote.proveedor ? `origen ${panel.lote.proveedor}` : null,
           panel.lote.edad_saca_dias ? `saca prevista día ${panel.lote.edad_saca_dias} (${num(panel.lote.peso_objetivo_g)} g)` : null,
           panel.alimento_hoy ? `alimento: ${panel.alimento_hoy.nombre}` : null,
+          activo && actualizado ? `en vivo, actualizado a las ${actualizado.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })}` : null,
         ].filter(Boolean).join(" · ")}
         acciones={
-          puedeRegistrar && (
-            <Link className="btn primario" to="/registro"><Icon name="mas" /> Registrar el día</Link>
-          )
+          <>
+            {puedeExportar && (
+              <button className="btn secondary" type="button" onClick={() => setDescargas(true)}><Icon name="descarga" /> Descargar</button>
+            )}
+            {puedeRegistrar && (
+              <Link className="btn primario" to="/registro"><Icon name="mas" /> Registrar el día</Link>
+            )}
+          </>
         }
       />
+      <DescargasLote lote={descargas ? { ...panel.lote, dia_vida: panel.dia_vida } : null} onCerrar={() => setDescargas(false)} />
 
       <div className="kpis">
         <article className="kpi">
@@ -112,7 +154,7 @@ export default function PanelPage() {
             <em>{num(panel.muertes)} bajas desde el ingreso</em>
           </div>
         </article>
-        <article className={panel.mortalidad_acumulada > 4 ? "kpi riesgo" : "kpi"}>
+        <article className={panel.mortalidad_acumulada > 4 || (panel.mortalidad?.disponible && panel.mortalidad.diferencia_pp > 0.5) ? "kpi riesgo" : "kpi"}>
           <span className="kpi-icono"><Icon name="aviso" /></span>
           <div>
             <span>
@@ -124,6 +166,9 @@ export default function PanelPage() {
               </Ayuda>
             </span>
             <strong>{num(panel.mortalidad_acumulada, 2)}%</strong>
+            {panel.mortalidad?.disponible && (
+              <em>esperada al día {panel.mortalidad.dia}: {num(panel.mortalidad.esperada_pct, 2)} % ({panel.mortalidad.lotes ? "lotes de la granja" : "meta"})</em>
+            )}
             <em>alerta si mueren más de {panel.umbral_mortalidad} en un día ({num(panel.umbral_mortalidad_pct, 2)} %)</em>
           </div>
         </article>
@@ -152,12 +197,23 @@ export default function PanelPage() {
             <span>
               Conversión alimenticia
               <Ayuda titulo="Conversión alimenticia (FCR)">
-                Cuántos <b>kg de alimento</b> se necesitaron para que el lote gane <b>1 kg de peso</b>. Por ejemplo,
-                1,50 significa 1,5 kg de alimento por cada kilo de pollo. <b>Mientras más bajo, mejor</b>: el alimento
-                se está aprovechando.
+                Cuántos <b>kg de alimento</b> se necesitaron para que el lote gane <b>1 kg de peso</b>, al día del último
+                pesaje. Por ejemplo, 1,50 significa 1,5 kg de alimento por cada kilo de pollo. <b>Mientras más bajo, mejor</b>.
+                <br /><br />
+                El número grande está <b>ajustado por mortalidad</b>: cuenta también lo que habían ganado las aves que
+                murieron{panel.kg_aves_muertas > 0 ? <> (unos <b>{num(panel.kg_aves_muertas)} kg</b> hasta ahora)</> : null}, así
+                mide cuánto aprovechan el alimento las aves. El <b>común</b> no las cuenta: el alimento que comieron se
+                toma como perdido. La diferencia entre los dos es lo que cuesta la mortalidad en conversión.
+                <br /><br />
+                Con el pesaje diario, la tabla <b>Últimos días</b> muestra la conversión acumulada de cada día. La de
+                los <b>últimos 7 días</b> mide solo el alimento y la ganancia de esa semana: muestra si el lote va
+                mejorando o empeorando ahora. No se calcula la de un solo día porque unos gramos de diferencia en la
+                muestra la cambian demasiado.
               </Ayuda>
             </span>
-            <strong>{panel.fcr ?? "—"}</strong>
+            <strong>{panel.fcr_ajustado != null ? num(panel.fcr_ajustado, 2) : "—"}</strong>
+            {panel.fcr != null && <em>común (sin ajustar): {num(panel.fcr, 2)}</em>}
+            {panel.fcr_semana != null && <em>últimos 7 días: {num(panel.fcr_semana, 2)}</em>}
             <em>
               {panel.epef ? (
                 <>
@@ -175,18 +231,31 @@ export default function PanelPage() {
           </div>
         </article>
       </div>
-      {diasSinPesar !== null && diasSinPesar > 2 && activo && (
+      {diasSinPesar !== null && diasSinPesar > 1 && activo && (
         <div className="aviso alerta">
           <Icon name="aviso" />
           <span>
-            El último pesaje fue hace <b>{diasSinPesar} días</b> (día {pesaje?.dia}). Hoy, día {panel.dia_vida}, la curva
-            espera <b>{num(panel.peso_esperado_g)} g</b>. Registra el día para mantener el seguimiento al día.
+            El último pesaje fue hace <b>{diasSinPesar} días</b> (día {pesaje?.dia}). El pesaje es diario: hoy, día
+            {" "}{panel.dia_vida}, la curva espera <b>{num(panel.peso_esperado_g)} g</b>. Registra el día para mantener la conversión al día.
           </span>
         </div>
       )}
 
       {panel.prediccion && <PrediccionLote prediccion={panel.prediccion} uniformidad={panel.uniformidad} />}
+      {costos && activo && (
+        <Caja
+          className="panel-separado"
+          titulo="Costos del lote"
+          descripcion={costos.faltan.length ? `Incompleto: falta ${costos.faltan[0]}` : "Pollitos, alimento consumido y gastos anotados"}
+          acciones={<Link className="btn small secondary" to="/costos"><Icon name="dinero" size={15} /> Ver y anotar gastos</Link>}
+        >
+          <CostosResumen costos={costos} />
+        </Caja>
+      )}
       {(panel.pesaje.ganancia || panel.pesaje.ultima_muestra || panel.balanza) && <PesajeLote pesaje={panel.pesaje} balanza={panel.balanza} />}
+      {panel.estandar && <EstandarLote estandar={panel.estandar} />}
+      {panel.mortalidad?.disponible && <MortalidadPorEdad m={panel.mortalidad} />}
+      {panel.bajas_por_causa && <BajasPorCausa datos={panel.bajas_por_causa} enlace />}
 
       <div className="rejilla dos">
         <Caja
@@ -225,8 +294,8 @@ export default function PanelPage() {
                   <div className="aviso riesgo">
                     <Icon name="alimento" />
                     <span>
-                      {inv!.existencias_kg <= 0 ? <>El inventario de alimento está <b>agotado</b>.</> : <>Alimento para <b>{num(inv!.alcanza_dias!, 1)} días</b> ({num(inv!.existencias_kg)} kg).</>}{" "}
-                      <Link to="/alimentacion">Ver inventario</Link>
+                      {inv!.existencias_kg <= 0 ? <>El alimento de {inv!.bodega.nombre} está <b>agotado</b>.</> : <>{inv!.bodega.nombre}: alimento para <b>{num(inv!.alcanza_dias!, 1)} días</b> ({inv!.sacos != null ? `${num(inv!.sacos, 1)} sacos` : `${num(inv!.existencias_kg)} kg`}).</>}{" "}
+                      <Link to="/bodega">Ver bodega</Link>
                     </span>
                   </div>
                 )}
@@ -295,12 +364,15 @@ export default function PanelPage() {
           <div className="tabla-wrap">
             <table>
               <thead>
-                <tr><th>Fecha</th><th>Bajas</th><th>Revisión del veterinario</th><th>Alimento (kg)</th><th>Agua (L)</th><th>Peso (g)</th></tr>
+                <tr><th>Fecha</th><th>Bajas</th><th>Revisión del veterinario</th><th>Alimento (kg)</th><th>Agua (L)</th><th>Peso (g)</th><th title="Conversión acumulada al día, ajustada por mortalidad">FCR</th>{puedeRegistrar && <th><span className="usuario-oculto">Corregir</span></th>}</tr>
               </thead>
               <tbody>
                 {panel.registros.map((row) => (
                   <tr key={row.id}>
-                    <td>{fecha(row.fecha)}</td>
+                    <td>
+                      {fecha(row.fecha)}
+                      {row.correcciones > 0 && <span className="etiqueta-corregido" title="Tiene correcciones: ábrelo para ver el historial">corregido</span>}
+                    </td>
                     <td className="num">{row.mortalidad > panel.umbral_mortalidad ? <b style={{ color: "var(--riesgo)" }}>{row.mortalidad}</b> : row.mortalidad}</td>
                     <td>
                       {row.mortalidad === 0 ? (
@@ -314,6 +386,19 @@ export default function PanelPage() {
                     <td className="num">{num(row.alimento_kg, 1)}</td>
                     <td className="num">{num(row.agua_l, 1)}</td>
                     <td className="num">{row.peso_muestra_g ? num(row.peso_muestra_g) : "—"}</td>
+                    <td className="num">{row.fcr != null ? num(row.fcr, 2) : "—"}</td>
+                    {puedeRegistrar && (
+                      <td className="acciones-fila">
+                        {puedeCorregir(row, rol) ? (
+                          <button className="btn small secondary" type="button" onClick={() => setCorrigiendo(row)}
+                            title={dentroDelPlazo(row) ? "Dentro de las 24 h desde que se guardó" : "Pasadas las 24 h: con motivo"}>
+                            Corregir
+                          </button>
+                        ) : (
+                          <span className="muted" title="Pasaron 24 horas: la corrección la hace el productor">—</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -322,6 +407,15 @@ export default function PanelPage() {
         )}
       </Caja>
 
+      <CorregirRegistro
+        registro={corrigiendo}
+        onCerrar={() => setCorrigiendo(null)}
+        onGuardado={(mensaje, riesgo) => {
+          setCorrigiendo(null);
+          avisar(mensaje, riesgo ? "riesgo" : "ok");
+          cargar().catch(() => undefined);
+        }}
+      />
       <DrawerForm
         abierto={clima}
         titulo="Registrar lectura del galpón"
@@ -373,6 +467,7 @@ export default function PanelPage() {
 function PrediccionLote({ prediccion: p, uniformidad }: { prediccion: NonNullable<Panel["prediccion"]>; uniformidad: Panel["uniformidad"] }) {
   if (!p.disponible) return <div className="aviso info" style={{ marginBottom: 16 }}>{p.motivo} La predicción ya no aplica: toca planificar la saca.</div>;
   const diferencia = p.diferencia_objetivo_g;
+  const c = (pct: number) => (Math.abs(pct) < 0.5 ? "lo mismo" : `${num(Math.abs(pct), 1)} % ${pct > 0 ? "más" : "menos"}`);
   return (
     <Caja
       className="panel-separado"
@@ -405,6 +500,27 @@ function PrediccionLote({ prediccion: p, uniformidad }: { prediccion: NonNullabl
           <strong>{p.mortalidad_final_pct != null ? `${num(p.mortalidad_final_pct, 2)} %` : "—"}</strong>
           <small>quedarían {num(p.aves_finales)} aves</small>
         </div>
+        {p.conversion && (
+          <div className={p.conversion.manual && p.conversion.manual.diferencia_pct > 3 ? "bajo" : undefined}>
+            <span>
+              Conversión a la saca
+              <Ayuda titulo="Cómo se proyecta la conversión">
+                Suma el alimento ya dado y el que falta hasta el día {p.edad_saca}. El que falta es el consumo diario del manual
+                para cada edad, ajustado por cuánto come el lote en los últimos días (hoy, <b>{c(p.conversion.consumo_vs_manual_pct)}</b> que
+                el manual), por las aves que irán quedando. Se divide entre los kilos que habrán ganado con el peso proyectado.
+                <br /><br />
+                El número grande está <b>ajustado por mortalidad</b>, como el del indicador de arriba; debajo va el común.
+                {p.conversion.manual && <> Frente al manual se calcula en su misma base: consumo por ave ÷ peso vivo.</>}
+              </Ayuda>
+            </span>
+            <strong>{num(p.conversion.fcr_ajustado, 2)}</strong>
+            <small>
+              común {num(p.conversion.fcr, 2)}
+              {p.conversion.manual && <> · manual {num(p.conversion.manual.fcr_manual, 2)} ({p.conversion.manual.diferencia_pct > 0 ? "+" : ""}{num(p.conversion.manual.diferencia_pct, 1)} %)</>}
+              {" "}· faltan {num(p.conversion.alimento_restante_kg)} kg de alimento
+            </small>
+          </div>
+        )}
         {uniformidad && (
           <div>
             <span>Uniformidad del lote</span>
@@ -412,6 +528,113 @@ function PrediccionLote({ prediccion: p, uniformidad }: { prediccion: NonNullabl
             <small>{uniformidad.aves} aves pesadas el {fecha(uniformidad.fecha)}</small>
           </div>
         )}
+      </div>
+    </Caja>
+  );
+}
+
+/** Peso, ganancia, consumo y conversión del lote frente al manual de su línea, calculados en la misma base que el manual. */
+function EstandarLote({ estandar: e }: { estandar: Panel["estandar"] }) {
+  if (!e.disponible) return <div className="aviso info panel-separado">{e.motivo}</div>;
+  const decimales = (clave: string) => (clave === "fcr" ? 2 : clave === "ganancia" ? 1 : 0);
+  const clase = (mejor: "alto" | "bajo" | null, dif: number) => {
+    if (!mejor || Math.abs(dif) < 3) return "";
+    return (mejor === "alto") === dif > 0 ? "dif-bien" : "dif-bajo";
+  };
+  return (
+    <Caja
+      className="panel-separado"
+      titulo={
+        <>
+          Frente al estándar {e.linea}
+          <Ayuda titulo="Cómo se compara">
+            Cada dato del lote se compara con el <b>manual oficial de la línea</b> en el mismo día de edad. El consumo y la conversión se
+            calculan como el manual: <b>por ave viva</b> y con el peso de llegada. Por eso esta conversión puede salir distinta de la de arriba,
+            que es la real de la granja e incluye lo que comieron las aves que murieron. Los manuales son objetivos con buen manejo y a baja
+            altura: en el altiplano lo habitual es quedar por debajo. La <b>mortalidad</b> no se compara aquí porque los manuales no publican
+            un objetivo: se compara con la propia granja en <b>Mortalidad por edad</b>.
+          </Ayuda>
+        </>
+      }
+      descripcion={`Manual: ${e.fuente}`}
+    >
+      {e.filas.length === 0 ? (
+        <p className="muted" style={{ margin: 0 }}>La comparación aparece con el primer pesaje y unos días de registro.</p>
+      ) : (
+        <div className="tabla-wrap">
+          <table className="estandar-tabla">
+            <thead><tr><th>Indicador</th><th className="num">Lote</th><th className="num">Manual</th><th className="num">Diferencia</th></tr></thead>
+            <tbody>
+              {e.filas.map((f) => {
+                const unidad = f.unidad ? ` ${f.unidad}` : "";
+                return (
+                  <tr key={f.clave}>
+                    <td><b>{f.nombre}</b><small>{f.detalle}</small></td>
+                    <td className="num">{num(f.real, decimales(f.clave))}{unidad}</td>
+                    <td className="num">{num(f.estandar, decimales(f.clave))}{unidad}</td>
+                    <td className={`num ${clase(f.mejor, f.diferencia_pct)}`}>
+                      {f.diferencia_pct > 0 ? "+" : f.diferencia_pct < 0 ? "−" : ""}{num(Math.abs(f.diferencia_pct), 1)} %
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {e.avisos.map((a) => <p key={a} className="muted" style={{ margin: "8px 0 0", fontSize: 13 }}>{a}</p>)}
+    </Caja>
+  );
+}
+
+/** Diferencia en puntos: «+0,25 pts» o «−0,10 pts»; en rojo si la real supera lo esperado. */
+function Puntos({ real, esperada }: { real: number; esperada: number }) {
+  const dif = real - esperada;
+  const clase = Math.abs(dif) < 0.05 ? "" : dif > 0 ? "dif-bajo" : "dif-bien";
+  return <td className={`num ${clase}`}>{dif > 0 ? "+" : dif < 0 ? "−" : ""}{num(Math.abs(dif), 2)} pts</td>;
+}
+
+/** Mortalidad de cada semana de vida frente a la esperada: historial de la granja o, sin él, la meta del veterinario. */
+function MortalidadPorEdad({ m }: { m: Extract<Panel["mortalidad"], { disponible: true }> }) {
+  return (
+    <Caja
+      className="panel-separado"
+      titulo={
+        <>
+          Mortalidad por edad
+          <Ayuda titulo="¿Con qué se compara?">
+            Los manuales de las líneas no publican un objetivo de mortalidad. Por eso se compara con la <b>propia granja</b>: el
+            promedio de sus <b>lotes cerrados</b> a la misma edad, que ya refleja la altura y el manejo del lugar.
+            <br /><br />
+            Mientras la granja no tenga lotes cerrados que lleguen a esa edad, se usa la <b>meta del veterinario</b> ({num(m.meta_pct, 1)} %
+            a la saca), repartida como suele pasar en engorde: muchas bajas la primera semana, pocas en el medio y otra subida al final
+            (en altura, por ascitis). Todo va en % de los pollitos alojados, así las semanas suman la mortalidad acumulada.
+          </Ayuda>
+        </>
+      }
+      descripcion={m.texto_fuente}
+    >
+      <div className="tabla-wrap">
+        <table className="estandar-tabla">
+          <thead>
+            <tr>
+              <th>Semana</th><th className="num">Real</th><th className="num">Esperada</th><th className="num">Diferencia</th>
+              <th className="num">Acumulada real</th><th className="num">Acumulada esperada</th>
+            </tr>
+          </thead>
+          <tbody>
+            {m.semanas.map((s) => (
+              <tr key={s.semana}>
+                <td><b>Semana {s.semana}</b><small>días {s.desde}–{s.hasta}{s.lotes ? ` · ${s.lotes} lote(s) de la granja` : " · meta"}</small></td>
+                <td className="num">{num(s.real_pct, 2)} %</td>
+                <td className="num">{num(s.esperada_pct, 2)} %</td>
+                <Puntos real={s.real_pct} esperada={s.esperada_pct} />
+                <td className="num">{num(s.real_acum_pct, 2)} %</td>
+                <td className="num">{num(s.esperada_acum_pct, 2)} %</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </Caja>
   );

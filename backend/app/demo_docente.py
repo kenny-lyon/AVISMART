@@ -26,6 +26,7 @@ from pathlib import Path
 
 from .baja_cliente import _consultas
 from .evidencias import carpeta as carpeta_adjuntos
+from .inventario import crear_inicial as crear_bodega_inicial
 from .db import DB_PATH, ES_SQLITE, SessionLocal, engine
 from .logic import evaluar_clima, evaluar_registro, fase_del_dia, peso_esperado, plan_alimento, rango_temperatura
 from .models import (
@@ -33,12 +34,13 @@ from .models import (
     Alerta,
     CambioAlimento,
     CierreLote,
-    EntregaAlimento,
     FaseAlimento,
     Galpon,
+    GastoLote,
     Granja,
     LecturaAmbiental,
     Lote,
+    MovimientoBodega,
     Organizacion,
     IngresoMedicamento,
     InspeccionBioseguridad,
@@ -257,12 +259,16 @@ def _historial(db, galpones: list, hoy: date, operario: Usuario, productor: Usua
 PRECIO_KG = {"Preinicio": 2.90, "Inicio": 2.70, "Crecimiento": 2.50, "Acabado": 2.40, "Retiro": 2.35}
 
 
-def _entregas_alimento(db, lote: Lote, operario: Usuario):
-    """Entregas de 2 t por tipo de alimento, unos días antes de que se necesiten. Deja alimento para unos 5 días."""
+def _bodega_demo(db, granja: Granja, lote: Lote, operario: Usuario, productor: Usuario):
+    """Almacén de sacos de la granja con ingresos de 2 t por tipo de alimento, unos días antes de que se necesiten
+    (deja alimento para unos 5 días), un conteo con un saco roto y los gastos de la campaña actual."""
+    db.flush()
+    bodega = crear_bodega_inicial(db, granja)
     db.flush()
     registros = db.query(RegistroDiario).filter(RegistroDiario.lote_id == lote.id).order_by(RegistroDiario.fecha).all()
     por_fase: dict[str, list] = {}
     for r in registros:
+        r.bodega_id = bodega.id
         por_fase.setdefault(r.fase_alimento or "Inicio", []).append(r)
     ultima = registros[-1].fase_alimento or "Inicio"
     guia = 4300
@@ -274,9 +280,26 @@ def _entregas_alimento(db, lote: Lote, operario: Usuario):
             # Cada entrega llega un día antes del tramo de la fase que cubre.
             llegada = max(lista[len(lista) * i // partes].fecha - timedelta(days=1), lote.fecha_ingreso)
             guia += 1
-            db.add(EntregaAlimento(lote_id=lote.id, fecha=llegada, fase=fase, kg=kg, costo_total=round(kg * PRECIO_KG.get(fase, 2.5), 2),
-                                   proveedor="Molino del Altiplano", guia=f"EG01-{guia:06d}", usuario_id=operario.id,
-                                   creada_en=_momento(llegada, 9)))
+            db.add(MovimientoBodega(bodega_id=bodega.id, tipo="INGRESO", fecha=llegada, fase=fase, kg=kg, sacos=kg / 50,
+                                    costo_total=round(kg * PRECIO_KG.get(fase, 2.5), 2), proveedor="Molino del Altiplano",
+                                    guia=f"EG01-{guia:06d}", detalle="", usuario_id=operario.id, creada_en=_momento(llegada, 9)))
+    conteo = lote.fecha_ingreso + timedelta(days=30)
+    db.add(MovimientoBodega(bodega_id=bodega.id, tipo="AJUSTE", fecha=conteo, fase="Crecimiento", kg=-50, sacos=None, costo_total=None,
+                            proveedor="", guia="", detalle="Conteo físico: un saco roto por roedores", usuario_id=operario.id,
+                            creada_en=_momento(conteo, 17)))
+    for dia, categoria, monto, detalle in (
+        (-3, "CAMA", 850.0, "Viruta de madera, 170 sacos"),
+        (-1, "CALEFACCION", 620.0, "Gas de criadoras: precalentado y primera semana"),
+        (0, "SANIDAD", 410.0, "Vacunas Gumboro y Newcastle de refuerzo"),
+        (14, "CALEFACCION", 540.0, "Gas de criadoras: semanas 2 y 3"),
+        (24, "SANIDAD", 380.0, "Enrofloxacina 10 % para el brote"),
+        (30, "OPERARIO", 1300.0, "Sueldo del mes"),
+        (30, "VETERINARIO", 600.0, "Honorarios: visitas del mes"),
+        (30, "SERVICIOS", 210.0, "Luz del mes"),
+    ):
+        fecha = lote.fecha_ingreso + timedelta(days=dia)
+        db.add(GastoLote(lote_id=lote.id, fecha=fecha, categoria=categoria, monto=monto, detalle=detalle, usuario_id=productor.id,
+                         creada_en=_momento(fecha, 18)))
 
 
 def _momento(dia: date, hora: int, minuto: int = 0) -> datetime:
@@ -587,7 +610,7 @@ def preparar() -> None:
         _atender_alertas(db, actual, hoy - timedelta(days=2), productor, veterinario)
         _revisar_bajas(db, actual, hoy - timedelta(days=2), veterinario)
         _oximetria(db, actual, 40, veterinario)
-        _entregas_alimento(db, actual, operario)
+        _bodega_demo(db, granja, actual, operario, productor)
         _evidencias_demo(db, actual, productor)
         # Al final: usa el mismo generador aleatorio y así no cambia ninguna cifra de las campañas de arriba.
         _historial(db, galpones, hoy, operario, productor, veterinario)

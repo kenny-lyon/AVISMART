@@ -8,10 +8,10 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session, joinedload
 
-from . import bioseguridad, laboratorio, medicamentos
+from . import bioseguridad, laboratorio, medicamentos, revision_bajas
 from .db import get_db
 from .logic import dia_vida, umbral_aves, umbral_pct
-from .models import Alerta, Galpon, Granja, Lote, MedicionOxigeno, RevisionBajas, Tratamiento, Usuario, Vacunacion, VisitaTecnica
+from .models import Alerta, EnvioBajas, Galpon, Granja, Lote, MedicionOxigeno, RevisionBajas, Tratamiento, Usuario, Vacunacion, VisitaTecnica
 from .security import organizacion_de, require
 from .visitas import MOTIVOS
 
@@ -24,11 +24,12 @@ DIAS_OXIMETRIA = 7  # una medición por semana
 def _lote(db: Session, lote: Lote, pct: float, hoy: date) -> dict:
     registros = sorted(lote.registros, key=lambda r: r.fecha)
     revisados = {r.registro_id for r in db.query(RevisionBajas.registro_id).filter(RevisionBajas.lote_id == lote.id)}
-    # Solo cuentan los días sobre el umbral (en % de las aves vivas de ese día): los normales se dan por revisados en
-    # conjunto desde Revisión de bajas.
+    enviados = {e.registro_id for e in db.query(EnvioBajas.registro_id).filter(EnvioBajas.lote_id == lote.id)}
+    # Cuentan los días sobre el umbral (en % de las aves vivas de ese día) y los que envió el personal: los demás se
+    # dan por normales en conjunto desde Revisión de bajas.
     sobre_umbral, vivas = [], lote.poblacion_inicial
     for r in registros:
-        if r.mortalidad > umbral_aves(pct, vivas):
+        if r.mortalidad > umbral_aves(pct, vivas) or (r.mortalidad > 0 and r.id in enviados):
             sobre_umbral.append(r)
         vivas -= r.mortalidad
     sin_revisar = [r for r in sobre_umbral if r.id not in revisados]
@@ -51,6 +52,8 @@ def _lote(db: Session, lote: Lote, pct: float, hoy: date) -> dict:
         "alertas_salud": alertas,
         "oximetria": 1 if oximetria_atrasada else 0,
         "laboratorio": laboratorio.sin_resultado(db, lote.id),
+        # Causas probables con el resultado del laboratorio o la visita ya hechos: falta confirmarlas.
+        "causas_por_confirmar": revision_bajas.por_confirmar_listas(db, lote.id),
         "bioseguridad": 1 if bioseguridad.inspeccion_atrasada(db, lote.galpon.granja_id) else 0,
     }
     return {

@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from tests.evidencia_prueba import guia
 from app.db import Base, get_db
+from app.inventario import crear_inicial as crear_bodega_inicial
 from app.logic import peso_esperado
 from app.main import app
 from app.models import Alerta, FotoGalpon, Galpon, Granja, LecturaAmbiental, Organizacion, RegistroDiario, Usuario
@@ -43,6 +44,7 @@ class DatosIaTest(unittest.TestCase):
         db.flush()
         galpon = Galpon(granja_id=granja.id, nombre="Galpón 01", capacidad=5000)
         db.add(galpon)
+        crear_bodega_inicial(db, granja)
         db.commit()
         self.galpon = galpon.id
         db.close()
@@ -90,6 +92,10 @@ class DatosIaTest(unittest.TestCase):
         self.assertEqual(p["dias_restantes"], 22)
         self.assertAlmostEqual(p["peso_g"], peso_esperado(42, "Cobb 500") * 0.9, delta=2, msg="10 % bajo la curva se mantiene hasta la saca")
         self.assertGreater(p["mortalidad_final_pct"], 24 / 3000 * 100, "suma las bajas que faltan")
+        c = p["conversion"]
+        self.assertGreater(c["alimento_restante_kg"], 0)
+        self.assertLessEqual(c["fcr_ajustado"], c["fcr"])
+        self.assertIsNone(c["manual"], "faltan los registros de los días 1 a 12: no se compara con el manual")
 
     def test_oximetria_alerta_cuando_cae(self):
         hoy, antes = date.today().isoformat(), (date.today() - timedelta(days=7)).isoformat()

@@ -78,6 +78,29 @@ def nombre_lugar_opcional(valor: str) -> str:
     return nombre_lugar(valor) if _limpiar(valor) else ""
 
 
+def nombre_empresa_opcional(valor: str) -> str:
+    """Nombre de empresa (formulario de contacto y nombre del cliente): solo reglas básicas, sin `parece_sin_sentido`.
+    Los nombres de empresas en Perú (quechua, aimara, siglas) no siguen las reglas del castellano."""
+    valor = _limpiar(valor)
+    if not valor:
+        return ""
+    if len(valor) > LARGO_NOMBRE:
+        raise ValueError(f"El nombre puede tener como máximo {LARGO_NOMBRE} caracteres")
+    if not _LUGAR.fullmatch(valor):
+        raise ValueError("El nombre solo puede tener letras, números, espacios y los signos . , - ' & ( ) /")
+    if _letras(valor) < 2:
+        raise ValueError("El nombre debe tener al menos 2 letras")
+    if _repite(valor, 4):
+        raise ValueError("El nombre repite el mismo carácter demasiadas veces seguidas")
+    return valor
+
+
+def nombre_empresa(valor: str) -> str:
+    if len(_limpiar(valor)) < 3:
+        raise ValueError("El nombre debe tener al menos 3 caracteres")
+    return nombre_empresa_opcional(valor)
+
+
 def nombre_persona(valor: str) -> str:
     valor = _limpiar(valor)
     if len(valor) < 3:
@@ -109,5 +132,7 @@ def guia_remision(valor: str) -> str:
 # Largo bruto generoso (antes de limpiar espacios); el límite real lo aplica cada validador.
 NombreLugar = Annotated[str, Field(max_length=200), AfterValidator(nombre_lugar)]
 NombreLugarOpcional = Annotated[str, Field(default="", max_length=200), AfterValidator(nombre_lugar_opcional)]
+NombreEmpresa = Annotated[str, Field(max_length=200), AfterValidator(nombre_empresa)]
+NombreEmpresaOpcional = Annotated[str, Field(default="", max_length=200), AfterValidator(nombre_empresa_opcional)]
 NombrePersona = Annotated[str, Field(max_length=200), AfterValidator(nombre_persona)]
 GuiaRemision = Annotated[str, Field(default="", max_length=60), AfterValidator(guia_remision)]

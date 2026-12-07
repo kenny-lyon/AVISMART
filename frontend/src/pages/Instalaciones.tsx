@@ -37,6 +37,7 @@ export default function Instalaciones() {
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [nombre, setNombre] = useState("");
   const [extra, setExtra] = useState("");
+  const [senasa, setSenasa] = useState("");
   const [ubicacion, setUbicacion] = useState<Ubicacion>(SIN_UBICACION);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -51,6 +52,7 @@ export default function Instalaciones() {
     if (e.tipo === "granja") {
       setNombre(e.granja?.nombre ?? "");
       setExtra(e.granja?.ubicacion ?? "");
+      setSenasa(e.granja?.registro_senasa ?? "");
       setUbicacion({
         departamento: e.granja?.departamento ?? "",
         provincia: e.granja?.provincia ?? "",
@@ -72,7 +74,7 @@ export default function Instalaciones() {
     try {
       if (edicion.tipo === "granja") {
         // Con el distrito elegido, la ubicación legible la arma el sistema ("Juliaca, San Román, Puno").
-        const cuerpo = JSON.stringify({ nombre, ...ubicacion, ubicacion: ubicacion.distrito ? "" : extra });
+        const cuerpo = JSON.stringify({ nombre, ...ubicacion, ubicacion: ubicacion.distrito ? "" : extra, registro_senasa: senasa });
         if (edicion.granja) await api(`/granjas/${edicion.granja.id}`, { method: "PUT", body: cuerpo });
         else await api("/granjas", { method: "POST", body: cuerpo });
         avisar(edicion.granja ? "Granja avícola actualizada." : "Granja avícola registrada. Ahora agrega sus galpones.");
@@ -124,6 +126,7 @@ export default function Instalaciones() {
             descripcion={
               <>
                 {granja.ubicacion}
+                {granja.registro_senasa ? ` · Reg. SENASA ${granja.registro_senasa}` : " · Sin registro SENASA"}
                 {granja.latitud !== null && (
                   <a className="enlace-mapa" href={comoLlegar(granja)} target="_blank" rel="noreferrer">
                     <Icon name="ubicacion" size={14} /> Cómo llegar
@@ -212,7 +215,13 @@ export default function Instalaciones() {
             <Suspense fallback={<p className="muted">Cargando mapa…</p>}>
               <UbicacionGranja valor={ubicacion} onCambio={setUbicacion} />
             </Suspense>
-          ) : (
+          ) : null}
+          {esGranja && (
+            <Campo label="Registro SENASA (opcional)" ancho ayuda="Número de registro o autorización sanitaria de la granja. Sale en el registro sanitario de cada lote.">
+              <input value={senasa} maxLength={40} onChange={(e) => setSenasa(e.target.value.toUpperCase())} placeholder="Ej. 0451-2024-SENASA" />
+            </Campo>
+          )}
+          {!esGranja && (
             <Campo label="Capacidad (aves)" ancho ayuda="Número máximo de pollitos que admite el galpón (hasta 100 000).">
               <input
                 type="number"

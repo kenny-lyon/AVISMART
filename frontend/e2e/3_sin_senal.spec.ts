@@ -23,8 +23,11 @@ test("operario: registra sin señal y se envía al volver la conexión", async (
 
   await page.getByLabel("Día que se registra").fill(ayer);
   await page.getByLabel("Aves muertas").fill("4");
+  // También se puede anotar en kilos (sin señal se usa el peso por saco de la copia guardada).
+  await page.getByRole("button", { name: "Anotar en kilos" }).click();
   await page.getByLabel("Alimento (kg)").fill("215");
   await page.getByLabel("Agua (L)").fill("430");
+  await page.getByLabel("Peso promedio por ave (g)").fill("940");
   await page.getByRole("button", { name: "Guardar registro" }).click();
   await expect(page.getByText(`Registro del ${fechaVista(ayer)} guardado en este equipo.`)).toBeVisible();
 

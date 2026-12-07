@@ -7,7 +7,7 @@ import Layout, { type NavGrupo } from "./Layout";
 import { Icon, Panel, Vacio } from "./ui";
 
 /** Pantallas que necesitan un lote elegido para mostrar algo. */
-const NECESITAN_LOTE = ["/panel", "/registro", "/sanidad", "/bajas", "/visitas", "/laboratorio", "/alimentacion", "/camara"];
+const NECESITAN_LOTE = ["/panel", "/registro", "/sanidad", "/bajas", "/visitas", "/laboratorio", "/alimentacion", "/camara", "/costos"];
 
 function SinLotes({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   return (
@@ -124,6 +124,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         { to: "/bioseguridad", label: "Bioseguridad", icono: "llave" },
         { to: "/medicamentos", label: "Libro de medicamentos", icono: "lotes" },
         { to: "/alimentacion", label: "Alimentación", icono: "alimento" },
+        { to: "/bodega", label: "Bodega de alimento", icono: "bodega" },
       ],
     },
   ];
@@ -132,6 +133,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       titulo: "Gestión",
       items: [
         { to: "/lotes", label: "Lotes", icono: "lotes" },
+        { to: "/costos", label: "Costos del lote", icono: "dinero" },
+        { to: "/sunat", label: "Compras y ventas (SUNAT)", icono: "registro" },
         { to: "/comparativo", label: "Comparativo", icono: "grafico" },
         { to: "/instalaciones", label: "Granjas y galpones", icono: "granjas" },
       ],

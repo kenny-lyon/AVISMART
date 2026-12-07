@@ -90,11 +90,19 @@ def telefono_emergencia() -> str:
     return os.getenv("AVISMART_TELEFONO_EMERGENCIA", "931113015").strip()
 
 
+def whatsapp_emergencia() -> tuple[str, str]:
+    """(número como se muestra, enlace de WhatsApp). Acepta un celular peruano de 9 dígitos («931113015»)
+    o uno con código de país («+57 300 632 9769»), con o sin espacios y guiones."""
+    numero = telefono_emergencia()
+    digitos = "".join(c for c in numero if c.isdigit())
+    if len(digitos) == 9 and not numero.startswith("+"):  # celular peruano sin código de país
+        return f"{digitos[:3]} {digitos[3:6]} {digitos[6:]}", f"https://wa.me/51{digitos}"
+    return numero, f"https://wa.me/{digitos}"
+
+
 def enviar_aviso_cambio(destino: str, nombre: str, cuando: str = "", ip: str | None = None) -> bool:
     """Aviso de seguridad después de cambiar o restablecer la clave, con cómo pedir ayuda."""
-    numero = telefono_emergencia()
-    visible = f"{numero[:3]} {numero[3:6]} {numero[6:]}" if len(numero) == 9 else numero
-    whatsapp = f"https://wa.me/51{numero}"
+    visible, whatsapp = whatsapp_emergencia()
     contacto = f"{url_publica()}/contacto"
     detalle = f"Fecha: {cuando}" + (f" · Conexión: {ip}" if ip else "")
     return _enviar(

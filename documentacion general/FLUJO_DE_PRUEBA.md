@@ -82,10 +82,10 @@ Cuenta: `productor@avismart.local`. Se abre el **Panel del lote** de *Galpón 01
      - *Salud* del día 24: 28 bajas y caída del agua del 23 %. Las atendió el veterinario con la necropsia.
 3. **Lotes:**
    - *Activos*: el Galpón 01, con su origen (San Fernando) y su recepción.
-   - *Cerrados*: la campaña anterior del **Galpón 02 · Ross 308**. Descargar el **PDF** y el **Excel**.
+   - *Cerrados*: la campaña anterior del **Galpón 02 · Ross 308**. **Descargar** → *Reporte de cierre* en **PDF** y en **Excel**.
      - Resultado: 4.332 aves vendidas, 12.456 kg a S/ 6,20.
      - Ingreso **S/ 77.227,20**, costos **S/ 63.513,34**, margen **S/ 13.713,86**.
-     - El Excel trae las hojas Cierre, Recepción, Registros diarios (con gráfico), Sanidad y Alertas.
+     - El Excel trae las hojas Cierre, Estándar de la línea, Mortalidad por edad, Bajas por causa, Recepción, Registros diarios (con gráfico), Sanidad y Alertas.
 4. **Granjas y galpones:**
    - *Granja avícola Santa Rosa*, en **Juliaca, San Román, Puno**, con el enlace **Cómo llegar**. Al pulsar **Editar** se ve el pin en el mapa.
    - Galpón 01 ocupado, Galpón 02 y Galpón 03 libres.
@@ -179,7 +179,7 @@ Cuenta: `productor@avismart.local`. Con el lote en el día 40 y la saca prevista
    | Alimento / sanidad / otros | 46365 / 1050 / 4500 |
 
    **Debe verse:** ingreso **S/ 85.932** y costos **S/ 63.415**, con un margen cercano a **S/ 22.517**. El alimento sale de 21.565 kg × S/ 2,15. Pulsar **Confirmar cierre**.
-2. Pestaña **Cerrados**: ahora están las dos campañas, cada una con su PDF y su Excel.
+2. Pestaña **Cerrados**: ahora están las dos campañas; en cada una, **Descargar** ofrece su reporte de cierre en PDF y Excel.
 3. **Abrir un lote nuevo en vivo** en el **Galpón 03**:
    - Línea **Hubbard**: la ayuda de "Peso objetivo" sugiere el peso de la curva para la edad de saca, con el botón **Usar este peso**.
    - Incubadora: elegir de la lista (por ejemplo, **Avinka**) o escribir otra.
@@ -450,7 +450,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
    - **1 de uso restringido** (AMEG B). La enrofloxacina es una fluoroquinolona.
    - Los anticoccidiales (amprolio, toltrazuril) y las vitaminas no cuentan.
 2. Si se registra otro antibiótico, por ejemplo amoxicilina a 500 aves por 5 días, el TI100 sube. La amoxicilina es AMEG D (*prudencia*).
-3. **Informe sanitario (PDF)**, en la misma pantalla o en **Lotes → Sanitario**. Incluye:
+3. **Informe sanitario (PDF)**, en la misma pantalla o en **Lotes → Descargar → Informe sanitario**. Incluye:
    - El resumen del lote y la conclusión sobre las carencias, al inicio.
    - Las vacunas.
    - Los tratamientos con su fecha libre para faena.
@@ -562,7 +562,7 @@ Para probarlo en la computadora: F12 → pestaña **Network (Red)** → en *No t
 
 ## 26. Ajustes del flujo diario
 
-1. **Peso no diario:** en **Registro del día** el peso dice *"opcional hoy"* si el lote se pesó en los últimos 7 días (se recomienda pesar 1 o 2 veces por semana). Si lleva 7 días sin pesarse, es obligatorio: *"El lote lleva N días sin pesarse…"*. El panel calcula el peso, la conversión y el EPEF con el último día pesado; en *Últimos días* los días sin pesaje muestran "—".
+1. **Pesaje diario obligatorio:** en **Registro del día** el peso es obligatorio todos los días; sin él, *"Falta el peso promedio de la muestra: el pesaje es diario…"*. Solo el día de llegada dice *"opcional el día de llegada"*. En el panel, *Últimos días* muestra la columna **FCR** (conversión ajustada acumulada a cada día) y el indicador de conversión agrega *"últimos 7 días"*. En Telegram, un mensaje corto sin peso hace que el bot lo pida, sin botón *No se pesó*.
 2. **Vacuna ya aplicada** (productor u operario): **Programar vacuna** → marcar *"Ya se aplicó en el galpón (no estaba programada)"* → fecha en que se aplicó y nota → **Registrar aplicación**. Queda *Aplicada · por revisar* y el veterinario solo da su conformidad.
 3. **Motivo del tratamiento:** al **Registrar tratamiento**, el personal puede escribir *¿Por qué se aplicó?*. Cuando el veterinario lo valida, su observación aparece aparte (*Observación del veterinario*) y el motivo no se pierde: es el que sale en *Uso de antibióticos* y en el informe sanitario.
 4. **Fotos del registro:** las zonas de fotos del registro del día llevan el "?" de ayuda porque son opcionales; el "*" queda solo para la guía de remisión al abrir un lote, que sí es obligatoria.
@@ -571,6 +571,38 @@ Para probarlo en la computadora: F12 → pestaña **Network (Red)** → en *No t
 7. **Sobrante de alimento:** al abrir un lote en un galpón cuyo lote anterior cerró hace menos de 60 días con alimento sobrante, **Alimentación → Inventario** muestra *"Del lote anterior de este galpón quedaron N kg…"* con **Pasar a este lote**. Entra como entrega sin costo (ya se pagó en la campaña anterior) y solo una vez.
 8. **Nombres con abreviatura:** al crear una cuenta se acepta *"Dra. Ana Pérez"* o *"Ing. Luis Mamani"*.
 9. **Comparativo del veterinario:** el veterinario tiene **Comparativo** en su menú, con mortalidad, conversión, EPEF, peso, uniformidad y antibióticos. No ve costos ni márgenes, que son del productor.
+
+---
+
+## 27. Exportar en cualquier momento
+
+1. **Productor → Lotes → Activos → Descargar** en el Galpón 01. El panel muestra *Reporte al día (PDF)*, *Reporte al día (Excel)*, *Registros diarios (CSV)* e *Informe sanitario (PDF)*.
+   - **Reporte al día (PDF):** dice *"Reporte del lote en curso"* y *"Datos al … día N de vida. El lote sigue en el galpón…"*. Trae los indicadores de hoy, el estándar, la mortalidad por edad, las bajas por causa, la recepción, el gráfico de peso, los registros y la sanidad. No trae *Resultado económico*.
+   - **Reporte al día (Excel):** la primera hoja se llama **Avance** (aves vivas, último pesaje, alimento, FCR ajustado, común y de 7 días). No hay hoja *Cierre* ni margen.
+   - **Registros diarios (CSV):** se abre en Excel con las tildes bien; la primera fila es *Fecha, Día de vida, Mortalidad, Sacrificadas, Alimento kg…*.
+2. En un lote **cerrado**, **Descargar** ofrece el *Reporte de cierre*, igual que antes.
+3. **Exportar todo** (arriba en **Lotes** o en **Comparativo**): baja `avismart-datos-AAAA-MM-DD.xlsx` con las hojas *Lotes*, *Registros diarios*, *Bajas por causa*, *Revisión de bajas*, *Sanidad* y *Laboratorio*. En *Lotes* están los dos lotes de la demostración, con su estado; el cerrado trae la venta, los costos y el margen.
+4. **Veterinario → Panel del lote → Descargar:** solo ve *Registros diarios (CSV)* e *Informe sanitario (PDF)*. En **Comparativo → Exportar todo**, su Excel no trae las columnas de ingreso, costos ni margen.
+5. El **operario** no tiene botón de descarga: por dirección directa la descarga responde *"Tu cuenta no tiene permiso para esta acción"*.
+
+---
+
+## 28. SENASA y SUNAT
+
+**SENASA**
+1. **Productor → Granjas y galpones → Editar** en la granja → *Registro SENASA (opcional)*: `0451-2024-SENASA` → **Guardar cambios**. Bajo el nombre de la granja aparece *Reg. SENASA 0451-2024-SENASA*. Un texto como `<script>` → *"El registro SENASA solo lleva letras, números…"*.
+2. **Lotes → Descargar → Registro sanitario para SENASA (PDF)** en el Galpón 01. El PDF (apaisado) trae: establecimiento y lote, vacío sanitario previo, mortalidad/descarte/alimento/agua/ambiente por día, mortalidad por causa, vacunas, tratamientos con el registro SENASA del producto y el lote del fármaco, laboratorio, visitas, bioseguridad, avisos a SENASA y las líneas de firma. No trae costos ni ventas. El **Excel** trae una hoja por bloque.
+3. El **veterinario** lo descarga desde **Panel → Descargar**. El operario no.
+4. **Aviso:** **Veterinario → Laboratorio** → enviar una muestra *PCR · Newcastle* → registrar el resultado **Positivo**. La alerta dice *"Notificar a SENASA: Newcastle POSITIVO en … es de notificación obligatoria…"* y la atiende el veterinario anotando la fecha y el medio del aviso. En el registro sanitario aparece en *Avisos a SENASA*. Una serología *ELISA Newcastle* o un PCR de Gumboro positivo no generan este aviso.
+
+**SUNAT**
+5. **Productor → Compras y ventas (SUNAT)**. En *Datos de la empresa*, *RUC de la empresa* `20600000005` → **Guardar RUC**. Un RUC con el último dígito cambiado (`20600000004`) → *"El RUC no es válido…"*.
+6. Elegir el **mes de llegada del lote**. En **Compras** está *Pollitos BB Cobb 500 · … × S/ …* con *Falta comprobante*; también los ingresos de alimento con costo y los gastos del lote.
+7. **Anotar comprobante** → Factura, serie `F001`, número `4581`, RUC `20600000013`, *Incubadora San Fernando S.A.*, *Gravado (incluye IGV)* → **Guardar comprobante**. La fila muestra *Factura F001-4581* y el total separado en base + IGV (total ÷ 1,18). Arriba suben *Base imponible* e *IGV*.
+8. Validaciones: factura sin RUC → *"Factura: falta el RUC del proveedor"*; recibo por honorarios → queda *Inafecto* aunque se elija gravado; el mismo comprobante del mismo proveedor en otra compra → *"…ya está anotado en otra operación"*; en una **venta** solo hay factura o boleta.
+9. **Reporte del mes (Excel)** → `avismart-sunat-AAAA-MM.xlsx` con *Resumen*, *Compras*, *Ventas* y *Sin comprobante*.
+10. Si se borra un gasto del lote o un ingreso de la bodega, su comprobante se borra con él.
+11. El veterinario y el operario no tienen *Compras y ventas (SUNAT)* en su menú.
 
 ---
 

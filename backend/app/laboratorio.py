@@ -155,9 +155,15 @@ def registrar_resultado(muestra_id: int, body: ResultadoIn, db: Session = Depend
     m.interpretacion = body.interpretacion.strip()
     nuevas = []
     if m.resultado == "POSITIVO":
-        alerta = Alerta(lote_id=lote.id, tipo="SALUD", estado="NUEVA", requiere_veterinario=0, observacion="", creada_en=datetime.now(),
-                        mensaje=f"Laboratorio: {m.prueba} POSITIVO (toma del {m.fecha_toma:%d/%m/%Y})."
-                                + (f" {m.detalle}." if m.detalle else "") + f" Indicación del veterinario: {m.interpretacion}")
+        from .senasa import enfermedad_notificable, mensaje_aviso
+
+        # Newcastle o influenza aviar: la alerta pide notificar a SENASA (enfermedad de notificación obligatoria).
+        enfermedad = enfermedad_notificable(m)
+        mensaje = (mensaje_aviso(m, lote, enfermedad) if enfermedad else
+                   f"Laboratorio: {m.prueba} POSITIVO (toma del {m.fecha_toma:%d/%m/%Y})."
+                   + (f" {m.detalle}." if m.detalle else "") + f" Indicación del veterinario: {m.interpretacion}")
+        alerta = Alerta(lote_id=lote.id, tipo="SALUD", estado="NUEVA", requiere_veterinario=1 if enfermedad else 0, observacion="",
+                        creada_en=datetime.now(), mensaje=mensaje)
         db.add(alerta)
         nuevas.append(alerta)
     db.commit()

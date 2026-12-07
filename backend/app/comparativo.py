@@ -20,7 +20,7 @@ lectura = require("PRODUCTOR", "VETERINARIO")
 
 # Indicadores que se promedian por grupo; True = más alto es mejor.
 METRICAS = {
-    "mortalidad_pct": False, "fcr": False, "epef": True, "peso_venta_g": True, "uniformidad_pct": True,
+    "mortalidad_pct": False, "fcr_ajustado": False, "fcr": False, "epef": True, "peso_venta_g": True, "uniformidad_pct": True,
     "costo_kg": False, "margen_ave": True, "rendimiento_canal_pct": True, "ti100": False,
 }
 
@@ -41,6 +41,7 @@ def _campana(db: Session, lote: Lote) -> dict:
         "dias": ind["dia_vida"],
         "aves_iniciales": lote.poblacion_inicial,
         "mortalidad_pct": ind["mortalidad_acumulada"],
+        "fcr_ajustado": ind["fcr_ajustado"],
         "fcr": ind["fcr"],
         "epef": ind["epef"],
         "peso_venta_g": round(c.peso_total_kg * 1000 / c.aves_vendidas) if c and c.aves_vendidas else round(ind["peso_actual_g"]),
