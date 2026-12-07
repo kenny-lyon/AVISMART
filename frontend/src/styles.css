@@ -179,8 +179,25 @@ label { display: block; font-size: 13px; margin: 12px 0 6px; color: var(--muted)
 .nav-contador.riesgo { background: var(--riesgo-fuerte); color: #fff; animation: latido 1.6s ease-in-out infinite; }
 .sidebar-usuario { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 14px 8px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
 .sidebar-usuario div { min-width: 0; flex: 1; }
-.sidebar-usuario strong { display: block; color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-usuario strong { display: block; color: #fff; font-size: 13px; }
 .sidebar-usuario small { display: block; color: rgba(255, 255, 255, .55); font-size: 12px; }
+/* Nombre o rol que no caben: se deslizan para leerse completos (ui.tsx, TextoDeslizante). */
+.texto-deslizante { display: block; overflow: hidden; white-space: nowrap; }
+.texto-deslizante > span { display: inline-block; }
+/* Bordes que se desvanecen: el derecho siempre; el izquierdo aparece mientras el texto se corre (misma duración que el texto). */
+@property --borde-izq { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.texto-deslizante.desliza { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--borde-izq), #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 var(--borde-izq), #000 calc(100% - 14px), transparent); animation: borde-deslizante var(--duracion, 6s) ease-in-out infinite alternate; }
+@keyframes borde-deslizante { 0%, 20% { --borde-izq: 0px; } 80%, 100% { --borde-izq: 12px; } }
+/* El relleno a la derecha deja la última letra fuera del borde que se desvanece cuando el texto llega al final. */
+.texto-deslizante.desliza > span { padding-right: 14px; animation: deslizar-texto var(--duracion, 6s) ease-in-out infinite alternate; }
+.texto-deslizante.desliza:hover,
+.texto-deslizante.desliza:hover > span { animation-play-state: paused; }
+@keyframes deslizar-texto { 0%, 20% { transform: translateX(0); } 80%, 100% { transform: translateX(calc(-1 * var(--sobra, 0px))); } }
+@media (prefers-reduced-motion: reduce) {
+  .texto-deslizante { white-space: normal; }
+  .texto-deslizante.desliza { -webkit-mask-image: none; mask-image: none; animation: none; }
+  .texto-deslizante.desliza > span { padding-right: 0; animation: none; }
+}
 .sidebar-usuario .icon-btn { color: rgba(255, 255, 255, .6); }
 .sidebar-usuario .icon-btn:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 .avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: var(--yellow); color: var(--forest); font: 800 13px/1 "Manrope", sans-serif; }

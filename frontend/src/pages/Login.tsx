@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { inicio } from "../api";
 import { useAuth } from "../auth";
 import CampoClave from "../components/CampoClave";
@@ -7,6 +7,8 @@ import CampoClave from "../components/CampoClave";
 export default function Login() {
   const { entrar } = useAuth();
   const navigate = useNavigate();
+  // «Cambiar de usuario» desde el encabezado del sitio: se cerró la sesión anterior y se entra con otra cuenta.
+  const cuentaAnterior = (useLocation().state as { cuentaAnterior?: string } | null)?.cuentaAnterior;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -45,6 +47,7 @@ export default function Login() {
         <form className="card login-card" onSubmit={submit}>
           <h2>Entrar</h2>
           <p className="hint">Acceso privado para personal autorizado de la granja avícola.</p>
+          {cuentaAnterior && !error && <div className="aviso info">Se cerró la sesión de {cuentaAnterior}. Ingresa con otra cuenta.</div>}
           {error && <div className="error">{error}</div>}
           <label htmlFor="correo">Correo</label>
           <input id="correo" value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="username" maxLength={160} required />

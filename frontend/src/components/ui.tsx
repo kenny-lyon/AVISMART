@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 /* ---------------------------------------------------------------- Íconos */
 
@@ -369,4 +369,41 @@ export function Avatar({ nombre }: { nombre: string }) {
     .map((p) => p[0]?.toUpperCase())
     .join("");
   return <span className="avatar" aria-hidden="true">{iniciales || "?"}</span>;
+}
+
+/** Debe coincidir con el padding-right de .texto-deslizante.desliza > span (styles.css). */
+const RELLENO_DESLIZANTE = 14;
+
+/**
+ * Texto de una sola línea que, si no cabe, se desliza despacio hasta mostrar el final, espera y regresa
+ * (se pausa con el cursor encima). Si cabe, queda quieto. Con «reducir movimiento» se muestra en dos líneas.
+ */
+export function TextoDeslizante({ texto, como: Etiqueta = "span", className = "" }: { texto: string; como?: "strong" | "small" | "span"; className?: string }) {
+  const caja = useRef<HTMLElement>(null);
+  const interior = useRef<HTMLSpanElement>(null);
+  const [sobra, setSobra] = useState(0);
+
+  useLayoutEffect(() => {
+    const medir = () => {
+      if (!caja.current || !interior.current) return;
+      // Ancho del texto sin el relleno derecho (que solo existe mientras se desliza: ver .texto-deslizante en styles.css).
+      const anchoTexto = interior.current.scrollWidth - parseFloat(getComputedStyle(interior.current).paddingRight || "0");
+      const diferencia = anchoTexto - caja.current.clientWidth;
+      // Si no cabe, recorre también ese relleno: la última letra termina fuera del borde que se desvanece.
+      setSobra(diferencia > 1 ? Math.ceil(diferencia + RELLENO_DESLIZANTE) : 0);
+    };
+    medir();
+    const observador = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
+    if (caja.current) observador?.observe(caja.current);
+    document.fonts?.ready.then(medir).catch(() => undefined);
+    return () => observador?.disconnect();
+  }, [texto]);
+
+  // Unos 28 px por segundo en el tramo que se mueve (60 % del ciclo); nunca menos de 4 s por ida.
+  const estilo = sobra ? ({ "--sobra": `${sobra}px`, "--duracion": `${Math.max(4, sobra / 28 / 0.6).toFixed(1)}s` } as CSSProperties) : undefined;
+  return (
+    <Etiqueta ref={caja as never} className={`texto-deslizante${sobra ? " desliza" : ""}${className ? ` ${className}` : ""}`} style={estilo} title={sobra ? texto : undefined}>
+      <span ref={interior}>{texto}</span>
+    </Etiqueta>
+  );
 }

@@ -1,98 +1,18 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
-import "./landing.css";
-
-type IconName = "chart" | "alert" | "health" | "climate" | "users" | "report";
-
-function Icon({ name }: { name: IconName }) {
-  const paths: Record<IconName, ReactNode> = {
-    chart: <><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></>,
-    alert: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
-    health: <><path d="M12 21s-8-4.6-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.4-8 11-8 11Z"/><path d="M9 12h6M12 9v6"/></>,
-    climate: <><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"/><path d="M12 9v7"/></>,
-    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
-    report: <><path d="M4 3h16v18H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></>,
-  };
-  return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
-}
-
-const FUNCIONES: { icono: IconName; titulo: string; texto: string }[] = [
-  { icono: "chart", titulo: "Control diario", texto: "Registra peso, mortalidad, alimento y agua sin perder el historial de la campaña." },
-  { icono: "alert", titulo: "Alertas oportunas", texto: "Detecta desviaciones en tus galpones y deja cada aviso disponible para su atención." },
-  { icono: "health", titulo: "Sanidad validada", texto: "Ordena vacunas, tratamientos y periodos de carencia con intervención veterinaria." },
-  { icono: "climate", titulo: "Clima del galpón", texto: "Relaciona temperatura y humedad con el comportamiento productivo del galpón." },
-  { icono: "users", titulo: "Trabajo por roles", texto: "Productor, operario y veterinario ven lo que les corresponde." },
-  { icono: "report", titulo: "Cierre con reportes", texto: "Consolida resultados técnicos y económicos en documentos PDF y Excel." },
-];
-
-const PASOS = [
-  ["01", "Configura tu galpón", "Registra el galpón, la línea genética, la población y la fecha de ingreso."],
-  ["02", "Actualiza cada día", "El personal carga los datos del galpón y AviSmart calcula los indicadores."],
-  ["03", "Actúa a tiempo", "Las alertas y validaciones ayudan a priorizar decisiones productivas y sanitarias."],
-];
+import { EscenaPanel, Icon, LetrasInteractivas, retraso, useAparecerAlBajar, useTitulo } from "../sitio/comun";
+import { FUNCIONES, PASOS } from "../sitio/contenido";
 
 const PANTALLAS = 3; // video, gallinas en pastoreo y gallinas en el galpón
 // 1 s de deslizamiento + 6 s con la pantalla completa y quieta. Si se cambia, ajustar pf-ken en landing.css.
 const SEGUNDOS_PANTALLA = 7;
 
 /**
- * Texto cuyas letras se elevan una a una al pasar el cursor (vuelven solas al salir).
- * Cada palabra va junta para que el salto de línea no la corte; los lectores de pantalla leen el texto completo.
+ * Portada. El encabezado (pestañas y cuenta) y el pie son comunes a todo el sitio público: sitio/SitioPublico.tsx.
  */
-function LetrasInteractivas({ texto }: { texto: string }) {
-  const palabras = texto.split(" ");
-  return (
-    <span aria-label={texto} role="text">
-      {palabras.map((palabra, p) => (
-        <span key={p} aria-hidden="true">
-          <span className="pf-palabra">
-            {[...palabra].map((letra, l) => <span key={l} className="pf-letra">{letra}</span>)}
-          </span>
-          {p < palabras.length - 1 && " "}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** Retraso de la aparición al bajar (para que las tarjetas entren una tras otra). */
-const retraso = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
-
-/**
- * Al bajar, cada bloque con la clase pf-reveal sube y aparece cuando entra en pantalla.
- * Si la persona vuelve a subir y el bloque queda por debajo de la pantalla, se reinicia y la animación se repite.
- */
-function useAparecerAlBajar() {
-  useEffect(() => {
-    const bloques = document.querySelectorAll<HTMLElement>(".pf-reveal");
-    if (!("IntersectionObserver" in window)) {
-      bloques.forEach((b) => b.classList.add("visible"));
-      return;
-    }
-    const observador = new IntersectionObserver(
-      (entradas) => {
-        for (const e of entradas) {
-          if (e.isIntersecting) {
-            e.target.classList.add("visible");
-          } else if (e.boundingClientRect.top > 0) {
-            // Salió por abajo (la persona volvió a subir): se esconde para animarse otra vez al bajar.
-            e.target.classList.remove("visible");
-          }
-        }
-      },
-      // Sin margen inferior: el bloque ya está 40 px más abajo por la animación; con margen, la franja que asoma
-      // al pie de la portada quedaba vacía hasta que la persona bajaba.
-      { threshold: 0.1 },
-    );
-    bloques.forEach((b) => observador.observe(b));
-    return () => observador.disconnect();
-  }, []);
-}
-
 export default function Landing() {
   const { usuario } = useAuth();
-  const [menu, setMenu] = useState(false);
   const entrar = usuario ? "/panel" : "/login";
   // Portada: alterna el video y la imagen en movimiento cada SEGUNDOS_PANTALLA.
   const [paso, setPaso] = useState(0);
@@ -102,6 +22,7 @@ export default function Landing() {
   const claseSlide = (i: number) =>
     `pf-hero-slide${i === pantalla ? (paso === 0 ? " activa inicio" : " activa") : i === saliendo ? " saliendo" : ""}`;
   useAparecerAlBajar();
+  useTitulo();
 
   useEffect(() => {
     const id = window.setInterval(() => setPaso((p) => p + 1), SEGUNDOS_PANTALLA * 1000);
@@ -109,29 +30,7 @@ export default function Landing() {
   }, []);
 
   return (
-    <div className="pf-page">
-      <header className="pf-header">
-        <Link className="pf-brand" to="/" aria-label="AviSmart, inicio">
-          <img className="pf-brand-mark" src="/images/avismart-logo.png" alt="" />
-          <span><strong>AviSmart</strong><small>Gestión avícola</small></span>
-        </Link>
-        <button className="pf-menu-button" type="button" aria-label="Abrir menú" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-          <span/><span/><span/>
-        </button>
-        <nav className={menu ? "pf-nav open" : "pf-nav"} onClick={() => setMenu(false)}>
-          <a href="#solucion">Qué resuelve</a>
-          <a href="#funciones">Funcionalidades</a>
-          <Link to="/servicios">Servicios</Link>
-          <Link to="/contacto">Contacto</Link>
-        </nav>
-        <div className="pf-header-actions">
-          {/* DEMO oculto por ahora: al reactivar, volver a usar el enlace simple y el botón de demo.
-          <Link className="pf-link-button" to={entrar}>{usuario ? "Ir al panel" : "Iniciar sesión"}</Link>
-          <Link className="pf-button yellow" to="/contacto">Solicitar demo</Link> */}
-          <Link className="pf-button yellow" to={entrar}>{usuario ? "Ir al panel" : "Iniciar sesión"}</Link>
-        </div>
-      </header>
-
+    <>
       <main>
         <section className="pf-hero">
           <div className="pf-hero-slides">
@@ -191,20 +90,7 @@ export default function Landing() {
 
         <section className="pf-section pf-intro" id="solucion">
           <div className="pf-container pf-intro-grid">
-            <div className="pf-dashboard-scene pf-reveal">
-              <div className="pf-window">
-                <div className="pf-window-bar"><i/><i/><i/><span>Panel del galpón</span></div>
-                <div className="pf-window-body">
-                  <aside><img src="/images/avismart-logo.png" alt="" /><span className="active"/><span/><span/><span/></aside>
-                  <div className="pf-window-content">
-                    <div className="pf-skeleton-title"><span/><i/></div>
-                    <div className="pf-kpi-row"><div><small>Aves vivas</small><b>4 837</b></div><div><small>Mortalidad</small><b>3,26%</b></div><div><small>FCR</small><b>1,18</b></div></div>
-                    <div className="pf-ui-grid"><div className="pf-ui-chart"><span/><span/><span/><span/><span/><svg viewBox="0 0 240 80" preserveAspectRatio="none"><path d="M0 68C28 63 42 54 68 57s40-20 66-16 35-23 55-17 26-15 51-19"/></svg></div><div className="pf-ui-side"><b>Estado</b><span>Clima estable</span><span>Peso en rango</span><span>Vacuna pendiente</span></div></div>
-                  </div>
-                </div>
-              </div>
-              <div className="pf-floating-note"><Icon name="alert"/><span><small>Nueva alerta</small><strong>Temperatura fuera de rango</strong></span></div>
-            </div>
+            <EscenaPanel />
             <div className="pf-intro-copy pf-reveal" style={retraso(150)}>
               <p className="pf-eyebrow"><span/>Información que sí ayuda</p>
               <h2>Del cuaderno a una visión completa de la campaña.</h2>
@@ -220,7 +106,15 @@ export default function Landing() {
           <div className="pf-container">
             <div className="pf-section-heading pf-reveal"><div><p className="pf-eyebrow"><span/>Lo esencial del engorde</p><h2>Una plataforma construida alrededor de tus galpones.</h2></div><p>Funciones concretas para registrar, interpretar y actuar, sin añadir complejidad innecesaria al trabajo diario.</p></div>
             <div className="pf-feature-grid">
-              {FUNCIONES.map((item, index) => <article key={item.titulo} className="pf-reveal" style={retraso((index % 3) * 120)}><span className="pf-feature-number">0{index + 1}</span><div className="pf-feature-icon"><Icon name={item.icono}/></div><h3>{item.titulo}</h3><p>{item.texto}</p></article>)}
+              {FUNCIONES.map((item, index) => (
+                <article key={item.slug} className="pf-reveal" style={retraso((index % 3) * 120)}>
+                  <span className="pf-feature-number">0{index + 1}</span>
+                  <div className="pf-feature-icon"><Icon name={item.icono}/></div>
+                  <h3><Link className="pf-feature-enlace" to={`/funcionalidades/${item.slug}`}>{item.titulo}</Link></h3>
+                  <p>{item.texto}</p>
+                  <span className="pf-feature-mas" aria-hidden="true">Ver detalle <Icon name="right"/></span>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -243,8 +137,6 @@ export default function Landing() {
           <div className="pf-container pf-cta-inner"><div className="pf-reveal"><p className="pf-eyebrow light"><span/>Conversemos</p><h2>Tus galpones pueden trabajar mejor informados.</h2>{/* DEMO oculto por ahora: <p>Cuéntanos cómo trabaja tu granja avícola y te mostraremos AviSmart con un recorrido adaptado a tu operación.</p> */}<p>Ingresa con la cuenta que te entregó tu organización para revisar tus galpones.</p></div><div className="pf-cta-actions pf-reveal" style={retraso(150)}>{/* DEMO oculto por ahora: <Link className="pf-button yellow large" to="/contacto">Solicitar demostración</Link><Link className="pf-button glass large" to={entrar}>{usuario ? "Ir al panel" : "Ya tengo una cuenta"}</Link> */}<Link className="pf-button yellow large" to={entrar}>{usuario ? "Ir al panel" : "Iniciar sesión"}</Link></div></div>
         </section>
       </main>
-
-      <footer className="pf-footer"><div className="pf-container pf-footer-grid pf-reveal"><div><Link className="pf-brand footer" to="/"><img className="pf-brand-mark" src="/images/avismart-logo.png" alt="" /><span><strong>AviSmart</strong><small>Gestión avícola</small></span></Link><p>Software para el seguimiento de pollos de engorde, desde el ingreso de los pollitos hasta la venta, galpón por galpón.</p></div><div><strong>Plataforma</strong><a href="#funciones">Funcionalidades</a><Link to="/servicios">Servicios</Link><Link to="/login">Iniciar sesión</Link></div><div><strong>Contacto</strong>{/* DEMO oculto por ahora: <Link to="/contacto">Solicitar demo</Link> */}<Link to="/contacto">Soporte</Link></div></div><div className="pf-container pf-footer-bottom"><span>© 2026 AviSmart</span><span>Gestión responsable para producción avícola.</span></div></footer>
-    </div>
+    </>
   );
 }

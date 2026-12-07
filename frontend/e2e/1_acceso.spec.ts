@@ -49,10 +49,18 @@ test.describe("Acceso", () => {
     await expect(page).toHaveURL(/\/plataforma\/clientes$/);
   });
 
-  test("cerrar sesión vuelve al login y protege las pantallas", async ({ page }) => {
+  test("cerrar sesión pide confirmar, vuelve al login y protege las pantallas", async ({ page }) => {
     await entrar(page, CUENTA.operario);
     await expect(page).toHaveURL(/\/panel$/);
+    // Primero pregunta: con «Cancelar» la sesión sigue abierta.
     await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    const confirmar = page.getByRole("dialog", { name: "¿Cerrar sesión?" });
+    await expect(confirmar).toBeVisible();
+    await confirmar.getByRole("button", { name: "Cancelar" }).click();
+    await expect(confirmar).toHaveCount(0);
+    await expect(page).toHaveURL(/\/panel$/);
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await confirmar.getByRole("button", { name: "Sí, cerrar sesión" }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/registro");
     await expect(page).toHaveURL(/\/login$/);

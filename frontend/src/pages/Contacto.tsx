@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "../api";
-import "./landing.css";
+import { CabeceraPagina, useTitulo } from "../sitio/comun";
 import { LARGO_NOMBRE, alEscribir, soloCelular } from "../textos";
 
 type Turnstile = {
@@ -51,13 +50,14 @@ function useTurnstile(contenedor: React.RefObject<HTMLDivElement | null>, activo
   return { requerido: !!sitekey, reiniciar };
 }
 
+/** Pestaña «Contacto». El encabezado y el pie son comunes al sitio público (sitio/SitioPublico.tsx). */
 export default function Contacto() {
-  const [menu, setMenu] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState<(Envio & { correo: string }) | null>(null);
   const [error, setError] = useState("");
   const cajaTurnstile = useRef<HTMLDivElement>(null);
   const turnstile = useTurnstile(cajaTurnstile, !enviado);
+  useTitulo("Contacto");
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -84,23 +84,8 @@ export default function Contacto() {
   }
 
   return (
-    <div className="pf-page contact-page">
-      <header className="pf-header contact-header">
-        <Link className="pf-brand" to="/"><img className="pf-brand-mark" src="/images/avismart-logo.png" alt="" /><span><strong>AviSmart</strong><small>Gestión avícola</small></span></Link>
-        <button className="pf-menu-button" type="button" aria-label="Abrir menú" aria-expanded={menu} onClick={() => setMenu(!menu)}><span/><span/><span/></button>
-        <nav className={menu ? "pf-nav open" : "pf-nav"} onClick={() => setMenu(false)}>
-          <a href="/#solucion">Qué resuelve</a>
-          <a href="/#funciones">Funcionalidades</a>
-          <Link to="/servicios">Servicios</Link>
-          <Link to="/contacto">Contacto</Link>
-        </nav>
-        <div className="pf-header-actions contact-header-actions">
-          {/* DEMO oculto por ahora:
-          <Link className="pf-link-button" to="/login">Iniciar sesión</Link>
-          <a className="pf-button yellow" href="#formulario">Solicitar demo</a> */}
-          <Link className="pf-button yellow" to="/login">Iniciar sesión</Link>
-        </div>
-      </header>
+    <div className="contact-page">
+      <CabeceraPagina compacta ruta={[{ to: "/", label: "Inicio" }, { label: "Contacto" }]} />
       <main className="contact-wrap">
         <section className="contact-copy">
           <p className="pf-eyebrow"><span/>Estamos para ayudarte</p>
@@ -162,17 +147,6 @@ export default function Contacto() {
           )}
         </section>
       </main>
-      <footer className="pf-footer">
-        <div className="pf-container pf-footer-grid">
-          <div>
-            <Link className="pf-brand footer" to="/"><img className="pf-brand-mark" src="/images/avismart-logo.png" alt="" /><span><strong>AviSmart</strong><small>Gestión avícola</small></span></Link>
-            <p>Software para el seguimiento de pollos de engorde, desde el ingreso de los pollitos hasta la venta, galpón por galpón.</p>
-          </div>
-          <div><strong>Plataforma</strong><a href="/#funciones">Funcionalidades</a><Link to="/servicios">Servicios</Link><Link to="/login">Iniciar sesión</Link></div>
-          <div><strong>Contacto</strong>{/* DEMO oculto por ahora: <Link to="/contacto">Solicitar demo</Link> */}<Link to="/contacto">Soporte</Link></div>
-        </div>
-        <div className="pf-container pf-footer-bottom"><span>© 2026 AviSmart</span><span>Gestión responsable para producción avícola.</span></div>
-      </footer>
     </div>
   );
 }

@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ROL } from "../api";
 import { useAuth } from "../auth";
-import { pendientes } from "../offline";
+import ConfirmarSalida from "./ConfirmarSalida";
 import Pendientes from "./Pendientes";
-import { Avatar, Icon, type IconName } from "./ui";
+import { Avatar, Icon, TextoDeslizante, type IconName } from "./ui";
 
 export type NavItem = { to: string; label: string; icono: IconName; contador?: number; urgente?: boolean };
 export type NavGrupo = { titulo: string; items: NavItem[] };
@@ -23,6 +23,9 @@ export default function Layout({ subtitulo, grupos, contexto, derecha, children,
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [menu, setMenu] = useState(false);
+  // «Cerrar sesión» primero pregunta (ConfirmarSalida); la sesión recién se cierra al aceptar.
+  const [confirmarSalida, setConfirmarSalida] = useState(false);
+  const botonSalir = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setMenu(false), [pathname]);
   if (!usuario) return null;
@@ -52,23 +55,35 @@ export default function Layout({ subtitulo, grupos, contexto, derecha, children,
         <div className="sidebar-usuario">
           <Avatar nombre={usuario.nombre} />
           <div>
-            <strong>{usuario.nombre}</strong>
-            <small>{usuario.soporte ? "Soporte AviSmart" : ROL[usuario.rol]}</small>
+            <TextoDeslizante como="strong" texto={usuario.nombre} />
+            <TextoDeslizante como="small" texto={usuario.soporte ? "Soporte AviSmart" : ROL[usuario.rol]} />
           </div>
           <button
+            ref={botonSalir}
             className="icon-btn"
             type="button"
             title="Cerrar sesión"
             aria-label="Cerrar sesión"
-            onClick={() => {
-              const n = pendientes(usuario.id).length;
-              if (n && !window.confirm(`Hay ${n} registro(s) guardados en este equipo que aún no se enviaron. Si cierras sesión no se enviarán hasta que vuelvas a entrar con esta cuenta en este equipo. ¿Cerrar sesión igual?`)) return;
-              salir();
-              navigate("/login");
-            }}
+            onClick={() => setConfirmarSalida(true)}
           >
             <Icon name="salir" />
           </button>
+          {confirmarSalida && (
+            <ConfirmarSalida
+              salida="cerrar"
+              destino="login"
+              cuenta={usuario}
+              onCancelar={() => {
+                setConfirmarSalida(false);
+                botonSalir.current?.focus();
+              }}
+              onAceptar={() => {
+                setConfirmarSalida(false);
+                salir();
+                navigate("/login");
+              }}
+            />
+          )}
         </div>
       </aside>
       <div className="capa-menu" onClick={() => setMenu(false)} />

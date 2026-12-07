@@ -37,6 +37,11 @@ const Laboratorio = lazy(() => import("./pages/Laboratorio"));
 const Bioseguridad = lazy(() => import("./pages/Bioseguridad"));
 const Medicamentos = lazy(() => import("./pages/Medicamentos"));
 const Servicios = lazy(() => import("./pages/Servicios"));
+const QueResuelve = lazy(() => import("./pages/QueResuelve"));
+const Funcionalidades = lazy(() => import("./pages/Funcionalidades"));
+const FuncionDetalle = lazy(() => import("./pages/FuncionDetalle"));
+// Marco del sitio público: encabezado fijo con pestañas y cuenta, y pie comunes a todas sus páginas.
+const SitioPublico = lazy(() => import("./sitio/SitioPublico"));
 
 function Cargando() {
   return <p className="muted" style={{ padding: 32 }}>Cargando AviSmart…</p>;
@@ -86,12 +91,17 @@ export default function App() {
   return (
     <Suspense fallback={<Cargando />}>
       <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/contacto" element={<Contacto />} />
+        <Route element={<SitioPublico />}>
+          <Route path="/" element={<Landing />} />
+          <Route path="/que-resuelve" element={<QueResuelve />} />
+          <Route path="/funcionalidades" element={<Funcionalidades />} />
+          <Route path="/funcionalidades/:slug" element={<FuncionDetalle />} />
+          <Route path="/servicios" element={<Servicios />} />
+          <Route path="/contacto" element={<Contacto />} />
+        </Route>
         <Route path="/confirmar" element={<Confirmar />} />
         <Route path="/olvide-clave" element={<OlvideClave />} />
         <Route path="/restablecer-clave" element={<RestablecerClave />} />
-        <Route path="/servicios" element={<Servicios />} />
         <Route path="/login" element={listo && usuario ? <Navigate to={usuario.debe_cambiar_clave ? "/cambiar-clave" : inicio(usuario)} replace /> : <Login />} />
         <Route path="/cambiar-clave" element={<CambiarClave />} />
         <Route path="/propietario" element={<Navigate to="/plataforma/solicitudes" replace />} />

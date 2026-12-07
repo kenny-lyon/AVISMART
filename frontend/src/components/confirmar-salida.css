@@ -1,0 +1,44 @@
+/* Avatar de la cuenta y confirmación antes de salir (components/ConfirmarSalida.tsx).
+   Lo usan el encabezado del sitio público y la barra lateral del sistema: no depende de los estilos de ninguno de los dos,
+   solo de los colores comunes (--forest, --yellow, --green, --paper, --ink, --muted, --line). */
+
+.pf-avatar { position:relative; width:38px; height:38px; flex:0 0 auto; display:inline-grid; place-items:center; border-radius:50%; background:var(--yellow); color:var(--forest); font:800 13px/1 "Manrope",sans-serif; }
+.pf-avatar.rol-operario { background:#9fd0b4; }
+.pf-avatar.rol-veterinario { background:#a9d3e8; }
+.pf-avatar.rol-plataforma { background:#fff; }
+.pf-avatar-rol { position:absolute; right:-4px; bottom:-4px; width:19px; height:19px; display:grid; place-items:center; border:2px solid var(--forest); border-radius:50%; background:var(--forest); }
+.pf-avatar .pf-avatar-rol svg { width:11px; height:11px; fill:none; stroke:var(--yellow); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.pf-avatar.grande { width:52px; height:52px; font-size:17px; }
+.pf-avatar.grande .pf-avatar-rol { width:23px; height:23px; }
+.pf-avatar.grande .pf-avatar-rol svg { width:13px; height:13px; }
+
+.pf-dialogo { width:min(470px,calc(100vw - 32px)); padding:0; border:0; border-radius:16px; background:var(--paper); color:var(--ink); box-shadow:0 30px 80px rgba(5,20,14,.35); }
+.pf-dialogo[open] { animation:pf-dialogo .22s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes pf-dialogo { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
+.pf-dialogo::backdrop { background:rgba(6,22,16,.55); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
+.pf-dialogo-cuerpo { padding:30px 28px 24px; text-align:center; }
+.pf-dialogo-icono { width:56px; height:56px; display:grid; place-items:center; margin:0 auto 14px; border-radius:50%; background:#fbf0c8; }
+.pf-dialogo-icono svg { width:26px; height:26px; fill:none; stroke:#8a6508; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.pf-dialogo-icono.cerrar { background:#fbe3de; }
+.pf-dialogo-icono.cerrar svg { stroke:#a23b2a; }
+.pf-dialogo h2 { margin:0 0 16px; color:var(--forest); font:800 24px "Manrope",sans-serif; }
+.pf-dialogo-cuenta { width:fit-content; max-width:100%; display:flex; align-items:center; gap:12px; margin:0 auto 16px; padding:10px 16px 10px 10px; border:1px solid var(--line); border-radius:12px; background:#fff; text-align:left; }
+.pf-dialogo-cuenta > div { min-width:0; }
+.pf-dialogo-cuenta strong { display:block; font:700 15px "Manrope",sans-serif; }
+.pf-dialogo-cuenta small { display:block; overflow:hidden; color:var(--muted); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.pf-dialogo-cuenta .pf-avatar-rol { border-color:#fff; }
+.pf-dialogo p { margin:0 0 18px; color:var(--muted); font-size:15px; line-height:1.55; }
+.pf-dialogo p b { color:var(--ink); }
+.pf-dialogo .pf-dialogo-aviso { padding:10px 12px; border-left:4px solid #e0a800; border-radius:8px; background:#fff4d6; color:#6b4000; font-size:13.5px; text-align:left; }
+.pf-dialogo-acciones { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.pf-dialogo-acciones button { width:100%; min-height:44px; padding:0 12px; border:1px solid transparent; border-radius:5px; font:700 14px "DM Sans","Segoe UI",sans-serif; cursor:pointer; transition:transform .2s ease,background .2s ease; }
+.pf-dialogo-acciones button:hover { transform:translateY(-2px); }
+.pf-dialogo-acciones button:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+.pf-dialogo-acciones .cancelar { border-color:#bdc9c0; background:transparent; color:var(--forest); }
+.pf-dialogo-acciones .cancelar:hover { background:#edf1e9; }
+.pf-dialogo-acciones .aceptar.cambiar { background:var(--yellow); color:var(--forest); }
+.pf-dialogo-acciones .aceptar.cambiar:hover { background:#ffda62; }
+.pf-dialogo-acciones .aceptar.cerrar { background:#a23b2a; color:#fff; }
+.pf-dialogo-acciones .aceptar.cerrar:hover { background:#8c2f20; }
+@media (max-width:420px) { .pf-dialogo-acciones { grid-template-columns:1fr; } .pf-dialogo-acciones > :last-child { order:-1; } }
+@media (prefers-reduced-motion:reduce) { .pf-dialogo[open] { animation:none; } .pf-dialogo-acciones button { transition:none; } }
