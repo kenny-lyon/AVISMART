@@ -175,6 +175,17 @@ label { display: block; font-size: 13px; margin: 12px 0 6px; color: var(--muted)
 .nav-link.activo { background: rgba(255, 255, 255, .1); color: #fff; font-weight: 700; }
 .nav-link.activo::before { content: ""; position: absolute; left: -14px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--yellow); }
 .nav-link.activo .icon { color: var(--yellow); }
+/* Módulos que se despliegan (acordeón) y sus subopciones, sin ícono y con sangría. */
+.nav-padre { width: 100%; border: 0; background: transparent; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.nav-padre > span:not(.nav-contador) { flex: 1; }
+.nav-padre > .icon:last-child { color: rgba(255, 255, 255, .45); }
+.nav-padre.dentro { color: #fff; font-weight: 700; }
+.nav-padre.dentro > .icon:first-child { color: var(--yellow); }
+.nav-subs { display: grid; gap: 1px; margin: 2px 0 6px; padding-left: 39px; }
+.nav-sub { position: relative; display: block; padding: 7px 10px; border-radius: 6px; color: rgba(255, 255, 255, .62); font-size: 13.5px; text-decoration: none; }
+.nav-sub:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.nav-sub.activo { color: var(--yellow); font-weight: 700; }
+.nav-sub.activo::before { content: ""; position: absolute; left: -12px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--yellow); }
 .nav-contador { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--yellow); color: var(--forest); font-size: 11px; font-weight: 800; text-align: center; }
 .nav-contador.riesgo { background: var(--riesgo-fuerte); color: #fff; animation: latido 1.6s ease-in-out infinite; }
 .sidebar-usuario { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 14px 8px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
@@ -183,6 +194,14 @@ label { display: block; font-size: 13px; margin: 12px 0 6px; color: var(--muted)
 .sidebar-usuario small { display: block; color: rgba(255, 255, 255, .55); font-size: 12px; }
 .sidebar-usuario .icon-btn { color: rgba(255, 255, 255, .6); }
 .sidebar-usuario .icon-btn:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+/* Menú del usuario: su cuenta y los ajustes, sobre su nombre. */
+.menu-cuenta { margin-top: auto; padding: 8px 0 6px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.menu-cuenta + .sidebar-usuario { margin-top: 0; }
+.usuario-boton { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin: -6px 0 -6px -6px; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .6); text-align: left; cursor: pointer; }
+.usuario-boton:hover, .usuario-boton[aria-expanded="true"] { background: rgba(255, 255, 255, .06); color: #fff; }
+.usuario-boton div { min-width: 0; flex: 1; }
+.usuario-boton small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-usuario.activo .usuario-boton { background: rgba(255, 255, 255, .1); }
 .avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: var(--yellow); color: var(--forest); font: 800 13px/1 "Manrope", sans-serif; }
 
 .contenido { min-width: 0; display: flex; flex-direction: column; }
@@ -800,11 +819,6 @@ button.enlace { background: none; border: 0; padding: 0; font: inherit; font-wei
 .nav-mas { width: 100%; display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; padding: 8px 10px; border: 0; border-top: 1px solid rgba(255, 255, 255, .08); border-radius: 0; background: transparent; color: rgba(255, 255, 255, .55); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .nav-mas:hover:not(:disabled) { color: #fff; }
 .nav-mas:disabled { cursor: default; }
-.modulo-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: -4px 0 18px; padding: 4px; width: fit-content; max-width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
-.modulo-tabs a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 7px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
-.modulo-tabs a:hover { background: var(--line-2); color: var(--ink); }
-.modulo-tabs a.activo { background: var(--forest); color: #fff; }
-@media (max-width: 560px) { .modulo-tabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; } .modulo-tabs a { white-space: nowrap; } }
 
 /* ------------------------------------------------------------ Eventos (colores por categoría) */
 .evento { display: block; padding: 3px 7px; border: 0; border-radius: 5px; font-size: 12px; line-height: 1.35; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

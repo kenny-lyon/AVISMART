@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { abrirMas, CUENTA, entrar, menu } from "./ayuda";
+import { abrirCuenta, abrirModulo, CUENTA, entrar, menu } from "./ayuda";
 
 test.describe("Acceso", () => {
   test("la portada abre y lleva a iniciar sesión", async ({ page }) => {
@@ -15,26 +15,38 @@ test.describe("Acceso", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("productor: entra a «Hoy» con el menú corto y el resto en «Más»", async ({ page }) => {
+  test("productor: entra a «Hoy» con el menú por módulos y los ajustes en su cuenta", async ({ page }) => {
     await entrar(page, CUENTA.productor);
     await expect(page).toHaveURL(/\/hoy$/);
-    for (const opcion of ["Hoy", "Calendario", "Panel del lote", "Lotes", "Sanidad", "Alimento", "Dinero", "Alertas"]) {
+    for (const opcion of ["Hoy", "Calendario", "Alertas"]) {
       await expect(menu(page).getByRole("link", { name: opcion, exact: true })).toBeVisible();
     }
-    await expect(menu(page).getByRole("link", { name: "Granjas y galpones" })).toHaveCount(0);
-    await abrirMas(page);
-    for (const opcion of ["Registro del día", "Comparativo", "Granjas y galpones", "Personal y ajustes"]) {
-      await expect(menu(page).getByRole("link", { name: opcion })).toBeVisible();
+    for (const modulo of ["Lote actual", "Lotes", "Sanidad", "Alimento", "Dinero", "Granja"]) {
+      await expect(menu(page).getByRole("button", { name: modulo, exact: true })).toBeVisible();
     }
+    // Ya no hay grupo «Más»: lo ocasional va como subopción de su módulo, y se abre uno a la vez.
+    await expect(menu(page).getByRole("button", { name: "Más" })).toHaveCount(0);
+    await abrirModulo(page, "Granja");
+    await expect(menu(page).getByRole("link", { name: "Bioseguridad" })).toBeVisible();
+    await abrirModulo(page, "Lote actual");
+    await expect(menu(page).getByRole("link", { name: "Registro del día" })).toBeVisible();
+    await expect(menu(page).getByRole("link", { name: "Bioseguridad" })).toHaveCount(0);
+    await menu(page).getByRole("link", { name: "Panel del lote" }).click();
+    await expect(page).toHaveURL(/\/panel$/);
+    await expect(menu(page).getByRole("link", { name: "Panel del lote" })).toHaveAttribute("aria-current", "page");
+    await expect(menu(page).getByRole("link", { name: "Personal y ajustes" })).toHaveCount(0);
+    await abrirCuenta(page);
+    await menu(page).getByRole("link", { name: "Personal y ajustes" }).click();
+    await expect(page).toHaveURL(/\/config$/);
   });
 
   test("operario: registra, pero no gestiona lotes ni personal", async ({ page }) => {
     await entrar(page, CUENTA.operario);
     await expect(page).toHaveURL(/\/hoy$/);
     await expect(menu(page).getByRole("link", { name: "Registro del día" })).toBeVisible();
-    await abrirMas(page);
+    await abrirCuenta(page);
     await expect(menu(page).getByRole("link", { name: "Mi cuenta" })).toBeVisible();
-    for (const opcion of ["Lotes", "Comparativo", "Granjas y galpones", "Personal y ajustes"]) {
+    for (const opcion of ["Lotes", "Comparativo", "Granja", "Granjas y galpones", "Personal y ajustes"]) {
       await expect(menu(page).getByRole("link", { name: opcion })).toHaveCount(0);
     }
   });
@@ -43,9 +55,11 @@ test.describe("Acceso", () => {
     await entrar(page, CUENTA.veterinario);
     await expect(page).toHaveURL(/\/veterinario$/);
     await expect(menu(page).getByRole("link", { name: "Mi bandeja" })).toBeVisible();
+    await abrirModulo(page, "Lote actual");
     await expect(menu(page).getByRole("link", { name: "Comparativo" })).toBeVisible();
-    await abrirMas(page);
     await expect(menu(page).getByRole("link", { name: "Registro del día" })).toHaveCount(0);
+    await abrirCuenta(page);
+    await expect(menu(page).getByRole("link", { name: "Parámetros y cuenta" })).toBeVisible();
   });
 
   test("plataforma: solo ve clientes, no los datos de las granjas", async ({ page }) => {

@@ -20,17 +20,20 @@ test.describe("Hoy y calendario", () => {
     await expect(saca).toHaveCount(0);
   });
 
-  test("productor: indicadores del lote y módulos hermanos con pestañas", async ({ page }) => {
+  test("productor: indicadores del lote y módulos que se despliegan en el menú", async ({ page }) => {
     await entrar(page, CUENTA.productor);
     await expect(page.locator(".kpis").getByText("Aves vivas")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Para hoy" })).toBeVisible();
 
-    await menu(page).getByRole("link", { name: "Dinero", exact: true }).click();
-    const pestanas = page.locator(".modulo-tabs");
-    await expect(pestanas.getByRole("link", { name: "Costos del lote" })).toHaveAttribute("aria-current", "page");
-    await pestanas.getByRole("link", { name: "Compras y ventas (SUNAT)" }).click();
+    const dinero = menu(page).getByRole("button", { name: "Dinero", exact: true });
+    await dinero.click();
+    await menu(page).getByRole("link", { name: "Costos del lote" }).click();
+    await expect(page).toHaveURL(/\/costos$/);
+    await menu(page).getByRole("link", { name: "Compras y ventas (SUNAT)" }).click();
     await expect(page).toHaveURL(/\/sunat$/);
-    await expect(menu(page).getByRole("link", { name: "Dinero", exact: true })).toHaveAttribute("aria-current", "page");
+    // El módulo queda abierto y marcado mientras se está en una de sus pantallas.
+    await expect(dinero).toHaveAttribute("aria-expanded", "true");
+    await expect(menu(page).getByRole("link", { name: "Compras y ventas (SUNAT)" })).toHaveAttribute("aria-current", "page");
   });
 
   test("celular: barra inferior con los accesos del día y «Más» con el menú completo", async ({ page }) => {
@@ -43,7 +46,8 @@ test.describe("Hoy y calendario", () => {
     await expect(page).toHaveURL(/\/registro$/);
 
     await barra.getByRole("button", { name: "Más" }).click();
-    // El menú se abre con el grupo «Más» desplegado.
+    // El menú completo se abre; la cuenta está en el menú del usuario.
+    await menu(page).getByRole("button", { name: "Tu cuenta y ajustes" }).click();
     await expect(menu(page).getByRole("link", { name: "Mi cuenta" })).toBeVisible();
     await menu(page).getByRole("link", { name: "Mi cuenta" }).click();
     await expect(page).toHaveURL(/\/config$/);

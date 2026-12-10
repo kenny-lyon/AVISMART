@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api, num, type Rol } from "../api";
 import { useAuth } from "../auth";
 import AlertasCorreo from "../components/AlertasCorreo";
@@ -28,8 +29,13 @@ export default function Configuracion() {
     { id: "notificaciones", label: "Notificaciones" },
     { id: "cuenta", label: "Mi cuenta" },
   ];
-  const pedida = new URLSearchParams(window.location.search).get("pestana");
+  const { search } = useLocation();
+  const pedida = new URLSearchParams(search).get("pestana");
   const [pestana, setPestana] = useState(pestanas.some((p) => p.id === pedida) ? pedida! : pestanas[0].id);
+  // Desde el menú del usuario se puede pedir otra pestaña estando ya en esta pantalla.
+  useEffect(() => {
+    setPestana(pedida && pestanas.some((p) => p.id === pedida) ? pedida : pestanas[0].id);
+  }, [pedida]);
   const [umbral, setUmbral] = useState(String(resumen?.umbral_mortalidad_pct ?? 0.4));
   const [guardando, setGuardando] = useState(false);
   const [meta, setMeta] = useState(String(resumen?.meta_mortalidad_pct ?? 5));

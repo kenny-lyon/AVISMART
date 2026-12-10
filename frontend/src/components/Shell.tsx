@@ -4,7 +4,7 @@ import { api, type Alerta, type Rol } from "../api";
 import { useAuth } from "../auth";
 import { useLote } from "../lote";
 import Layout, { type NavGrupo, type NavItem } from "./Layout";
-import { Icon, Panel, Vacio } from "./ui";
+import { Icon, Panel, Vacio, type IconName } from "./ui";
 
 /** Pantallas que necesitan un lote elegido para mostrar algo. */
 const NECESITAN_LOTE = ["/panel", "/registro", "/sanidad", "/bajas", "/visitas", "/laboratorio", "/alimentacion", "/camara", "/costos"];
@@ -56,85 +56,96 @@ function FranjaSoporte({ cliente }: { cliente: { id: number; nombre: string } })
   );
 }
 
-/** Módulos hermanos que comparten una sola entrada del menú y se recorren con pestañas arriba de la pantalla. */
-type Seccion = { nombre: string; roles: Rol[]; pestanas: { to: string; label: string; roles?: Rol[] }[] };
-const SECCIONES: Seccion[] = [
-  {
-    nombre: "Sanidad",
-    roles: ["PRODUCTOR", "OPERARIO", "VETERINARIO"],
-    pestanas: [
+/**
+ * Módulos del menú lateral que se despliegan con sus subopciones (acordeón). Una misma pantalla puede ir
+ * en módulos distintos según el rol: el veterinario ve el Comparativo dentro de «Lote actual».
+ */
+type Sub = { to: string; label: string; roles?: Rol[] };
+const MODULOS: Record<string, { icono: IconName; hijos: Sub[] }> = {
+  "Lote actual": {
+    icono: "panel",
+    hijos: [
+      { to: "/panel", label: "Panel del lote" },
+      { to: "/registro", label: "Registro del día", roles: ["PRODUCTOR"] },
+      { to: "/camara", label: "Cámara" },
+      // El veterinario compara mortalidad, conversión y antibióticos entre campañas (sin los datos económicos).
+      { to: "/comparativo", label: "Comparativo", roles: ["VETERINARIO"] },
+    ],
+  },
+  Lotes: { icono: "lotes", hijos: [{ to: "/lotes", label: "Lotes" }, { to: "/comparativo", label: "Comparativo" }] },
+  Sanidad: {
+    icono: "sanidad",
+    hijos: [
       { to: "/sanidad", label: "Vacunas y tratamientos" },
       { to: "/bajas", label: "Revisión de bajas" },
       { to: "/laboratorio", label: "Laboratorio" },
       { to: "/visitas", label: "Visitas técnicas" },
+      { to: "/medicamentos", label: "Libro de medicamentos" },
+      { to: "/protocolos", label: "Protocolos" },
     ],
   },
-  { nombre: "Alimento", roles: ["PRODUCTOR", "OPERARIO", "VETERINARIO"], pestanas: [{ to: "/alimentacion", label: "Plan de alimento" }, { to: "/bodega", label: "Bodega" }] },
-  { nombre: "Dinero", roles: ["PRODUCTOR"], pestanas: [{ to: "/costos", label: "Costos del lote" }, { to: "/sunat", label: "Compras y ventas (SUNAT)" }] },
-];
-const rutas = (nombre: string) => SECCIONES.find((s) => s.nombre === nombre)!.pestanas.map((p) => p.to);
+  Alimento: { icono: "alimento", hijos: [{ to: "/alimentacion", label: "Plan de alimento" }, { to: "/bodega", label: "Bodega" }] },
+  Dinero: { icono: "dinero", hijos: [{ to: "/costos", label: "Costos del lote" }, { to: "/sunat", label: "Compras y ventas (SUNAT)" }] },
+  Granja: { icono: "granjas", hijos: [{ to: "/instalaciones", label: "Granjas y galpones" }, { to: "/bioseguridad", label: "Bioseguridad" }] },
+};
+
+const modulo = (nombre: string, rol: Rol): NavItem => {
+  const hijos = MODULOS[nombre].hijos.filter((h) => !h.roles || h.roles.includes(rol));
+  return { to: hijos[0].to, label: nombre, icono: MODULOS[nombre].icono, hijos };
+};
+const rutas = (nombre: string, rol: Rol) => modulo(nombre, rol).hijos!.map((h) => h.to);
 
 /**
- * Menú corto por rol: arriba lo del día a día; lo que se usa de vez en cuando, en «Más».
- * Cada rol ve solo lo que usa (antes eran 14 a 19 opciones a la vista).
+ * Menú por rol: arriba lo de todos los días; luego Producción y Gestión, con módulos que se despliegan.
+ * La cuenta y los ajustes van en el menú del usuario (abajo, en la barra lateral).
  */
 function menuDelRol(rol: Rol, abiertas: number): NavGrupo[] {
   const alertas: NavItem = { to: "/alertas", label: "Alertas", icono: "alertas", contador: abiertas, urgente: true };
   const calendario: NavItem = { to: "/calendario", label: "Calendario", icono: "calendario" };
-  const panel: NavItem = { to: "/panel", label: "Panel del lote", icono: "panel" };
-  const sanidad: NavItem = { to: "/sanidad", label: "Sanidad", icono: "sanidad", activoEn: rutas("Sanidad") };
-  const camara: NavItem = { to: "/camara", label: "Cámara", icono: "camara" };
   const bioseguridad: NavItem = { to: "/bioseguridad", label: "Bioseguridad", icono: "llave" };
-  const medicamentos: NavItem = { to: "/medicamentos", label: "Libro de medicamentos", icono: "lotes" };
-  const protocolos: NavItem = { to: "/protocolos", label: "Protocolos", icono: "registro" };
-  const comparativo: NavItem = { to: "/comparativo", label: "Comparativo", icono: "grafico" };
 
   if (rol === "VETERINARIO") {
     return [
-      // El veterinario compara mortalidad, conversión y antibióticos entre campañas (sin los datos económicos).
-      { titulo: "", items: [{ to: "/veterinario", label: "Mi bandeja", icono: "check" }, calendario, sanidad, panel, comparativo, alertas] },
-      {
-        titulo: "Más", plegable: true,
-        items: [protocolos, bioseguridad, medicamentos, { to: "/alimentacion", label: "Alimentación", icono: "alimento", activoEn: rutas("Alimento") }, camara,
-          { to: "/config", label: "Parámetros y cuenta", icono: "config" }],
-      },
+      { titulo: "", items: [{ to: "/veterinario", label: "Mi bandeja", icono: "check" }, calendario, alertas] },
+      { titulo: "Producción", items: [modulo("Lote actual", rol), modulo("Sanidad", rol), modulo("Alimento", rol), bioseguridad] },
     ];
   }
   if (rol === "OPERARIO") {
     return [
+      { titulo: "", items: [{ to: "/hoy", label: "Hoy", icono: "check" }, { to: "/registro", label: "Registro del día", icono: "registro" }, calendario, alertas] },
       {
-        titulo: "",
-        items: [{ to: "/hoy", label: "Hoy", icono: "check" }, { to: "/registro", label: "Registro del día", icono: "registro" }, calendario, sanidad,
-          { to: "/bodega", label: "Bodega de alimento", icono: "bodega", activoEn: rutas("Alimento") }, alertas],
+        titulo: "Producción",
+        items: [{ to: "/panel", label: "Lote actual", icono: "panel", hijos: [{ to: "/panel", label: "Panel del lote" }, { to: "/camara", label: "Cámara" }] },
+          modulo("Sanidad", rol), modulo("Alimento", rol), bioseguridad],
       },
-      { titulo: "Más", plegable: true, items: [panel, bioseguridad, medicamentos, protocolos, camara, { to: "/config", label: "Mi cuenta", icono: "config" }] },
     ];
   }
   return [
-    {
-      titulo: "",
-      items: [{ to: "/hoy", label: "Hoy", icono: "check" }, calendario, panel, { to: "/lotes", label: "Lotes", icono: "lotes" }, sanidad,
-        { to: "/alimentacion", label: "Alimento", icono: "alimento", activoEn: rutas("Alimento") },
-        { to: "/costos", label: "Dinero", icono: "dinero", activoEn: rutas("Dinero") }, alertas],
-    },
-    {
-      titulo: "Más", plegable: true,
-      items: [{ to: "/registro", label: "Registro del día", icono: "registro" }, comparativo, { to: "/instalaciones", label: "Granjas y galpones", icono: "granjas" }, bioseguridad, medicamentos, protocolos, camara,
-        { to: "/config", label: "Personal y ajustes", icono: "config" }],
-    },
+    { titulo: "", items: [{ to: "/hoy", label: "Hoy", icono: "check" }, calendario, alertas] },
+    { titulo: "Producción", items: [modulo("Lote actual", rol), modulo("Lotes", rol), modulo("Sanidad", rol), modulo("Alimento", rol)] },
+    { titulo: "Gestión", items: [modulo("Dinero", rol), modulo("Granja", rol)] },
   ];
 }
 
-/** Celular: los 3 accesos de todos los días de cada rol; el resto queda en «Más» (abre el menú completo). */
+/** Menú del usuario: su cuenta y los ajustes (lo que antes estaba al final de «Más»). */
+function cuentaDelRol(rol: Rol): NavItem[] {
+  const ajustes: NavItem =
+    rol === "PRODUCTOR" ? { to: "/config", label: "Personal y ajustes", icono: "config" }
+      : rol === "VETERINARIO" ? { to: "/config", label: "Parámetros y cuenta", icono: "config" }
+        : { to: "/config", label: "Mi cuenta", icono: "config" };
+  return [ajustes, { to: "/config?pestana=notificaciones", label: "Notificaciones", icono: "alertas" }];
+}
+
+/** Celular: los 3 accesos de todos los días de cada rol; «Más» abre el menú lateral completo. */
 function barraDelRol(rol: Rol): NavItem[] {
   const calendario: NavItem = { to: "/calendario", label: "Calendario", icono: "calendario" };
   if (rol === "VETERINARIO") {
-    return [{ to: "/veterinario", label: "Bandeja", icono: "check" }, calendario, { to: "/sanidad", label: "Sanidad", icono: "sanidad", activoEn: rutas("Sanidad") }];
+    return [{ to: "/veterinario", label: "Bandeja", icono: "check" }, calendario, { to: "/sanidad", label: "Sanidad", icono: "sanidad", activoEn: rutas("Sanidad", rol) }];
   }
   if (rol === "OPERARIO") {
     return [{ to: "/hoy", label: "Hoy", icono: "check" }, { to: "/registro", label: "Registrar", icono: "mas" }, calendario];
   }
-  return [{ to: "/hoy", label: "Hoy", icono: "check" }, calendario, { to: "/panel", label: "Panel", icono: "panel" }];
+  return [{ to: "/hoy", label: "Hoy", icono: "check" }, calendario, { to: "/panel", label: "Panel", icono: "panel", activoEn: rutas("Lote actual", rol) }];
 }
 
 /** El recordatorio de datos de contacto se puede cerrar: vuelve a aparecer después de 24 horas. */
@@ -184,7 +195,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   const grupos = menuDelRol(rol, abiertas);
   const barra = barraDelRol(rol);
-  const seccion = SECCIONES.find((s) => s.pestanas.some((p) => p.to === pathname) && s.roles.includes(rol));
   // El productor es la cuenta principal del cliente: se le pide completar su contacto de respaldo.
   const faltaContacto =
     rol === "PRODUCTOR" && !usuario.soporte && (!usuario.telefono || !usuario.correo_alterno) && pathname !== "/config" && !recordatorioPospuesto(usuario.id);
@@ -195,6 +205,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       subtitulo={resumen?.organizacion.nombre ?? "Engorde"}
       grupos={grupos}
       barra={barra}
+      cuenta={cuentaDelRol(rol)}
       contexto={
         <>
           <small>{resumen?.organizacion.nombre}</small>
@@ -240,15 +251,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             ×
           </button>
         </div>
-      )}
-      {seccion && (
-        <nav className="modulo-tabs" aria-label={seccion.nombre}>
-          {seccion.pestanas.filter((p) => !p.roles || p.roles.includes(rol)).map((p) => (
-            <Link key={p.to} to={p.to} className={p.to === pathname ? "activo" : ""} aria-current={p.to === pathname ? "page" : undefined}>
-              {p.label}
-            </Link>
-          ))}
-        </nav>
       )}
       {sinLotes ? <SinLotes puedeConfigurar={puede("PRODUCTOR")} /> : children}
     </Layout>

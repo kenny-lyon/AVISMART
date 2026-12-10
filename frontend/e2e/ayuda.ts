@@ -35,27 +35,36 @@ export async function verPantalla(page: Page, titulo: string) {
   await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
 }
 
-/** Abre el grupo «Más» del menú si está cerrado. */
-export async function abrirMas(page: Page) {
-  const mas = menu(page).getByRole("button", { name: "Más" });
-  if ((await mas.count()) && (await mas.getAttribute("aria-expanded")) === "false") await mas.click();
+/** Abre el menú del usuario (su cuenta y los ajustes), abajo en la barra lateral. */
+export async function abrirCuenta(page: Page) {
+  const boton = menu(page).getByRole("button", { name: "Tu cuenta y ajustes" });
+  if ((await boton.getAttribute("aria-expanded")) === "false") await boton.click();
 }
 
-/** Pantallas que se abren como pestaña dentro de una entrada del menú. */
-const SECCION: Record<string, string> = {
-  "Vacunas y tratamientos": "Sanidad", "Revisión de bajas": "Sanidad", Laboratorio: "Sanidad", "Visitas técnicas": "Sanidad",
-  "Costos del lote": "Dinero", "Compras y ventas (SUNAT)": "Dinero",
+/** Abre un módulo del menú lateral (acordeón) si está cerrado. */
+export async function abrirModulo(page: Page, nombre: string) {
+  const boton = menu(page).getByRole("button", { name: nombre, exact: true });
+  if ((await boton.getAttribute("aria-expanded")) === "false") await boton.click();
+}
+
+/** Pantallas que son subopción de un módulo del menú lateral (el módulo cambia según el rol). */
+const MODULO: Record<string, string[]> = {
+  "Vacunas y tratamientos": ["Sanidad"], "Revisión de bajas": ["Sanidad"], Laboratorio: ["Sanidad"], "Visitas técnicas": ["Sanidad"],
+  "Libro de medicamentos": ["Sanidad"], Protocolos: ["Sanidad"],
+  "Plan de alimento": ["Alimento"], Bodega: ["Alimento"],
+  "Costos del lote": ["Dinero"], "Compras y ventas (SUNAT)": ["Dinero"],
+  "Granjas y galpones": ["Granja"], Bioseguridad: ["Granja"],
+  "Panel del lote": ["Lote actual"], "Registro del día": ["Lote actual"], "Cámara": ["Lote actual"],
+  Lotes: ["Lotes"], Comparativo: ["Lotes", "Lote actual"],
 };
 
-/** Va a una pantalla como lo haría una persona: desde el menú, el grupo «Más» o la pestaña de su sección. */
+/** Va a una pantalla como lo haría una persona: desde el menú o desplegando su módulo. */
 export async function irA(page: Page, nombre: string) {
-  const seccion = SECCION[nombre];
-  if (seccion) {
-    await menu(page).getByRole("link", { name: seccion, exact: true }).click();
-    await page.locator(".modulo-tabs").getByRole("link", { name: nombre, exact: true }).click();
-    return;
-  }
   const enlace = menu(page).getByRole("link", { name: nombre, exact: true });
-  if ((await enlace.count()) === 0) await abrirMas(page);
+  for (const modulo of MODULO[nombre] ?? []) {
+    if (await enlace.count()) break;
+    if (await menu(page).getByRole("button", { name: modulo, exact: true }).count()) await abrirModulo(page, modulo);
+  }
+  if ((await enlace.count()) === 0) throw new Error(`«${nombre}» no está en el menú de esta cuenta`);
   await enlace.click();
 }

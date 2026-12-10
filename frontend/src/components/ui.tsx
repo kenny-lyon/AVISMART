@@ -35,6 +35,8 @@ const PATHS = {
   ubicacion: "M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   papelera: "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6",
   flecha: "M5 12h14M13 6l6 6-6 6",
+  chevronArriba: "M6 15l6-6 6 6",
+  chevronAbajo: "M6 9l6 6 6-6",
   calendario: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   bodega: "M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10",
   dinero: "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.2-4.5 3 2 2.7 4.5 3.2 4.5 1.5 4.5 3.3-2 3-4.5 3-4.5-1.3-4.5-3",
