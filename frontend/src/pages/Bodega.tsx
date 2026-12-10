@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, fecha, hoyLocal, num, type Bodega, type Bodegas } from "../api";
 import { useAuth } from "../auth";
 import { Campo, DrawerForm, Estado, Icon, PageHeader, Panel, Seccion, Vacio, mensajeError, useToast } from "../components/ui";
@@ -138,7 +139,8 @@ export default function BodegaPage() {
       />
 
       {datos.granjas.length === 0 && (
-        <Panel><Vacio icono="granjas" titulo="Todavía no hay granjas" texto="Registra una granja en «Granjas y galpones»: empieza con su almacén de sacos." /></Panel>
+        <Panel><Vacio icono="granjas" titulo="Todavía no hay granjas" texto={productor ? "Registra tu granja: empieza con su almacén de sacos, listo para anotar el alimento que llega." : "Cuando el productor registre su granja, aquí verás su almacén de sacos."}
+          accion={productor && <Link className="btn" to="/instalaciones">Registrar granja</Link>} /></Panel>
       )}
 
       {datos.granjas.map((g) => (

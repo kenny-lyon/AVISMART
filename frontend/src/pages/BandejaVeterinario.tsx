@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, fecha, num } from "../api";
+import PrimerosPasos from "../components/PrimerosPasos";
 import { Icon, PageHeader, Panel, Vacio, mensajeError } from "../components/ui";
 import { useLote } from "../lote";
 
@@ -60,6 +61,8 @@ export default function BandejaVeterinario() {
           ? `${datos.total} pendiente(s) en ${datos.lotes.filter((l) => l.total).length} lote(s). Primero los lotes con bajas sobre el umbral (${num(datos.umbral_pct, 2)} % de las aves vivas en un día).`
           : "No tienes pendientes en los lotes activos."}
       />
+
+      <PrimerosPasos />
 
       {(datos.medicamentos.vencidos > 0 || datos.medicamentos.por_vencer > 0) && (
         <div className={datos.medicamentos.vencidos ? "aviso riesgo" : "aviso alerta"}>

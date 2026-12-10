@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CUENTA, diaLocal, entrar, fechaVista, menu, verPantalla } from "./ayuda";
+import { CUENTA, diaLocal, entrar, fechaVista, menu, verPantalla, irA } from "./ayuda";
 
 /** En el galpón sin señal: la aplicación abre, el registro queda en el equipo y se envía solo al volver la conexión. */
 test("operario: registra sin señal y se envía al volver la conexión", async ({ page, context }) => {
@@ -8,7 +8,7 @@ test("operario: registra sin señal y se envía al volver la conexión", async (
   // Recién iniciada la sesión ya queda la copia de la cuenta: si el teléfono recarga la página en el galpón,
   // se sigue dentro (antes solo se guardaba al abrir la aplicación y la recarga sin señal mandaba al login).
   expect(await page.evaluate(() => !!localStorage.getItem("avismart_copia_usuario"))).toBe(true);
-  await menu(page).getByRole("link", { name: "Registro del día" }).click();
+  await irA(page, "Registro del día");
   await verPantalla(page, "Registro del día");
   // La aplicación queda guardada en el equipo (service worker) y controla la página.
   await page.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === "activated", null, { timeout: 30_000 });

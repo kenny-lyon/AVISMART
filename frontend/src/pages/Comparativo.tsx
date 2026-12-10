@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth";
 import { api, fecha, num } from "../api";
 import { Ayuda, Estado, PageHeader, Panel, Tabs, Vacio, mensajeError } from "../components/ui";
 import { ExportarTodo } from "../components/Descargas";
@@ -32,6 +34,7 @@ function nombre(c: Campana) {
 }
 
 export default function Comparativo() {
+  const productor = useAuth().usuario?.rol === "PRODUCTOR";
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState("");
   const [metricaElegida, setMetrica] = useState<Metrica>("margen_ave");
@@ -65,7 +68,8 @@ export default function Comparativo() {
       />
 
       {datos.campanas.length === 0 ? (
-        <Panel><Vacio icono="grafico" titulo="Todavía no hay campañas" texto="Abre un lote y ciérralo con su resultado económico para empezar a comparar." /></Panel>
+        <Panel><Vacio icono="grafico" titulo="Todavía no hay campañas" texto="Cada lote es una campaña. Al abrir el primero aparece aquí en curso; al cerrarlo con su venta, se compara con las siguientes."
+          accion={productor && <Link className="btn" to="/lotes">Ir a Lotes</Link>} /></Panel>
       ) : (
         <>
           <Panel

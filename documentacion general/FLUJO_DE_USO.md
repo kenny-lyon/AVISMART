@@ -59,6 +59,33 @@ En todo el recorrido aparecen tres tipos de mensajes:
 
 ---
 
+## Cómo se recorre el sistema
+
+**La primera pantalla es «Hoy».** El productor y el operario entran a **Hoy**, y el veterinario a **Mi bandeja**, que cumple la misma función. «Hoy» junta lo que hay que hacer en el día y cada tarea tiene un botón que lleva a la pantalla donde se resuelve. Debajo están los **próximos días** y, en el **Calendario**, todo el mes.
+
+**Cada rol ve solo lo que usa.** El menú muestra lo del día a día. Lo que se usa de vez en cuando está en **Más**, que se despliega y recuerda si se dejó abierto:
+
+| Rol | A la vista | En «Más» |
+|---|---|---|
+| Productor | Hoy, Calendario, Panel del lote, Lotes, Sanidad, Alimento, Dinero, Alertas | Registro del día, Comparativo, Granjas y galpones, Bioseguridad, Libro de medicamentos, Protocolos, Cámara, Personal y ajustes |
+| Operario | Hoy, Registro del día, Calendario, Sanidad, Bodega de alimento, Alertas | Panel del lote, Bioseguridad, Libro de medicamentos, Protocolos, Cámara, Mi cuenta |
+| Médico veterinario | Mi bandeja, Calendario, Sanidad, Panel del lote, Comparativo, Alertas | Protocolos, Bioseguridad, Libro de medicamentos, Alimentación, Cámara, Parámetros y cuenta |
+
+**Pestañas.** Los módulos que van juntos tienen una sola entrada en el menú y se recorren con pestañas arriba de la pantalla:
+- **Sanidad:** Vacunas y tratamientos · Revisión de bajas · Laboratorio · Visitas técnicas.
+- **Alimento:** Plan de alimento · Bodega.
+- **Dinero** (solo el productor): Costos del lote · Compras y ventas (SUNAT).
+
+**En el celular**, el menú lateral se esconde y abajo queda una **barra fija** con los accesos de todos los días. El botón **Más** de esa barra abre el menú completo:
+
+| Rol | Barra de abajo |
+|---|---|
+| Operario | Hoy · Registrar · Calendario · Más |
+| Productor | Hoy · Calendario · Panel · Más |
+| Médico veterinario | Bandeja · Calendario · Sanidad · Más |
+
+---
+
 ## Etapa A · Llegada de un cliente nuevo
 
 ### Paso 1 · El interesado envía una solicitud
@@ -157,7 +184,17 @@ En todo el recorrido aparecen tres tipos de mensajes:
 - Si la clave no cumple: *"Las nuevas claves no coinciden"* o *"La clave no puede empezar ni terminar con espacios"*. Si Bloq Mayús está activado, sale el aviso *"Bloq Mayús está activado"*. El ojo 👁 muestra la clave.
 - Si se equivoca de clave al entrar 4 veces: *"Te queda 1 intento antes de un bloqueo temporal"*. A la 6.ª vez: *"Demasiados intentos fallidos. Espera 15 minutos o usa «¿Olvidaste tu clave?»"*.
 - Al cambiar la clave le llega el correo **"Tu clave de AviSmart fue cambiada"**, con el WhatsApp de emergencia por si no fue él.
-- Ya dentro, el **Panel del lote** muestra **"Todavía no hay lotes"** con dos pasos: *1. Registra tu granja avícola y sus galpones* y *2. Abre el primer lote en uno de los galpones*, más los botones **Granjas y galpones** y **Abrir lote**.
+- Ya dentro, **Hoy** muestra la guía **Primeros pasos**: *0 de 7 listos*, con una barra de avance y una tarjeta por paso, cada una con su botón:
+  1. Registra tu granja y sus galpones.
+  2. Crea las cuentas de tu equipo.
+  3. Plan de vacunas y recetas del veterinario (*Lo hace: Veterinario*).
+  4. Anota el alimento que tienes en la bodega.
+  5. Abre el primer lote.
+  6. Anota el primer registro del día (*Lo hace: Operario*).
+  7. Guarda el RUC de la empresa (*Opcional*).
+
+  Los pasos se marcan solos (✓) a medida que se cargan los datos, y la tarjeta que sigue queda resaltada. Mientras no haya lotes, la guía no se oculta. Después se puede **Ocultar por ahora**, y desaparece sola al completar los pasos obligatorios. En este documento, esas tarjetas son los pasos 6, 7, 9, 16 (bodega), 10 y 11.
+- Las pantallas que necesitan un lote (Panel, Registro, Sanidad…) dicen **"Todavía no hay lotes"** con los botones **Ver primeros pasos**, **Granjas y galpones** y **Abrir lote**.
 - Arriba, el aviso azul *"Completa tu celular con WhatsApp y un correo de respaldo… Completar ahora"*. Se puede posponer con ×.
 
 ### Paso 6 · Registrar la granja y los galpones
@@ -189,7 +226,7 @@ En todo el recorrido aparecen tres tipos de mensajes:
 
 ### Paso 8 · Configurar los avisos (correo y Telegram)
 
-**Quién:** cada persona; el chat de alertas, solo el Productor. **Dónde:** **Personal y ajustes → Notificaciones** (el operario y el veterinario: **Mi cuenta → Notificaciones**).
+**Quién:** cada persona; el chat de alertas, solo el Productor. **Dónde:** **Personal y ajustes → Notificaciones** (el operario: **Mi cuenta → Notificaciones**; el veterinario: **Parámetros y cuenta → Notificaciones**).
 
 **Qué hace:**
 1. **Mi Telegram (cada persona):** pulsa **Vincular mi Telegram** y abre el enlace que aparece; Telegram abre el bot y basta con pulsar **Iniciar**. Si el código no se envía solo, lo escribe en el chat. La pantalla se actualiza sola.
@@ -204,15 +241,16 @@ En todo el recorrido aparecen tres tipos de mensajes:
 
 ### Paso 9 · El veterinario prepara los planes sanitarios
 
-**Quién:** Médico veterinario. **Dónde:** **Protocolos** y **Configuración**.
+**Quién:** Médico veterinario. **Dónde:** **Protocolos** y **Parámetros y cuenta**.
 
 **Qué hace:**
 1. **Plan de vacunación:** define las vacunas y el día de cada una (por ejemplo, Gumboro y bronquitis el día 14 y Newcastle La Sota el 18) y pulsa **Guardar plan**. Si está vacío, **Partir del calendario base** lo llena con el catálogo.
 2. **Nuevo protocolo:** guarda recetas modelo (diagnóstico, medicamento, dosis, vía, días, carencia e indicaciones) para usarlas luego con un clic.
 3. **Umbral de mortalidad diaria:** lo ajusta si hace falta. El valor por defecto es 0,4 % de las aves vivas.
-4. **Meta de mortalidad a la saca** (Configuración → *Parámetros de alerta*): el % de pollitos que se espera perder hasta la saca (5 % por defecto, de 1 a 15 %). Solo se usa mientras la granja no tenga lotes cerrados para comparar.
+4. **Meta de mortalidad a la saca** (Parámetros y cuenta → *Parámetros de alerta*): el % de pollitos que se espera perder hasta la saca (5 % por defecto, de 1 a 15 %). Solo se usa mientras la granja no tenga lotes cerrados para comparar.
 
 **Qué le aparece:**
+- En **Mi bandeja**, su propia guía de **Primeros pasos**: plan de vacunas, recetas modelo y revisar el umbral (opcional). Se marca sola al guardar cada cosa.
 - Si pone una carencia menor que la de la etiqueta: *"La carencia de … es de al menos N días según su etiqueta"*.
 - Al cambiar el umbral: *"Umbral actualizado. El próximo registro del día lo va a usar."*
 
@@ -242,7 +280,7 @@ En todo el recorrido aparecen tres tipos de mensajes:
 
 ### Paso 11 · Registro del día
 
-**Quién:** Operario (también el productor). **Dónde:** **Registro del día**.
+**Quién:** Operario (también el productor). **Dónde:** **Registro del día**. Desde **Hoy**, la tarjeta *"Primero: Falta el registro de hoy"* tiene el botón **Registrar ahora**; en el celular, el botón **Registrar** de la barra de abajo.
 
 **Qué hace:** cada día llena las secciones:
 1. **Fecha:** **Día que se registra** (viene con hoy).
@@ -273,6 +311,42 @@ En todo el recorrido aparecen tres tipos de mensajes:
 - Se corrigen bajas, sacrificadas, alimento (en sacos o kg, como se anotó), agua y peso. El peso que sale de una muestra ave por ave no se cambia a mano. Con el lote cerrado no se corrige: sus datos ya forman parte del cierre.
 - Se aplican las mismas reglas que al registrar. Si el valor nuevo supera un umbral (por ejemplo, más bajas), se crea la alerta que corresponda.
 - Cada corrección queda en el **historial** del registro: qué dato cambió (antes → después), quién, cuándo y su motivo. El día corregido muestra la marca *"corregido"*. El veterinario puede ver el historial, pero no corrige.
+
+### Paso 11b · «Hoy» y el calendario
+
+**Quién:** Productor y operario (el veterinario usa **Mi bandeja**). **Dónde:** **Hoy** y **Calendario**.
+
+**Qué le aparece en Hoy:**
+- Arriba: granja, galpón y línea, *Hoy · día N*, la fecha y *Saca en N días*. Al productor también le muestra aves vivas, mortalidad, último peso y conversión ajustada.
+- **Para hoy**, de lo urgente (punto rojo) a lo informativo (punto gris). Cada tarea lleva un botón a su pantalla:
+  - Falta el registro de hoy: **Registrar ahora** (operario) o **Ver registro** (productor).
+  - Alertas abiertas que atiende el personal: **Atender**. Las del veterinario van a su bandeja.
+  - Vacuna programada para hoy o atrasada: **Registrar aplicación**.
+  - Tratamiento indicado por el veterinario sin iniciar: **Iniciar**.
+  - Saca en 3 días o menos, diciendo si la carencia ya terminó o termina después de la saca: **Preparar cierre** (productor). Si la fecha de saca ya pasó: **Cerrar el lote**.
+  - Cambio de fase de alimento hoy o mañana: **Ver bodega**.
+  - Alimento en la bodega para pocos días (en rojo) o cuántos sacos quedan: **Ver bodega**.
+  - Visita del veterinario hoy o mañana: **Ver visitas**.
+  - Solo el productor:
+    - Informes de visita sin leer: **Leer**.
+    - Compras o ventas del mes sin comprobante: **Anotar** (SUNAT).
+    - Inspección de bioseguridad atrasada: **Inspeccionar**.
+  - Galpón vaciado hace poco sin limpieza registrada: **Registrar limpieza**.
+- **Próximos días:** lo programado para los 7 días siguientes, agrupado por día (*Mañana*, *Miércoles 9*…), con **Ver calendario**.
+- El operario, en el celular, ve primero y en grande *"Primero: Falta el registro de hoy"* y debajo *"También hoy"*.
+
+**Qué le aparece en el Calendario:**
+- Vista **Mes** (de lunes a domingo) o **Agenda** (lista por día; en el celular se abre así). Con **‹ ›** se cambia de mes y con **Hoy** se vuelve al mes actual.
+- Colores por tipo: **Producción** (verde), **Sanidad** (azul), **Alimento** (amarillo) y **Bioseguridad** (gris). Arriba se puede ocultar un tipo y, con varios galpones, elegir uno.
+- Al tocar un día se ve su detalle a la derecha, con **Abrir**, que lleva a la pantalla correspondiente.
+- **Nadie carga eventos a mano.** Salen de los datos del lote:
+
+  | Tipo | De dónde salen |
+  |---|---|
+  | Producción | Ingreso de los pollitos, saca prevista (edad de saca del lote) y cierre |
+  | Sanidad | Vacunas (fecha propuesta, aprobada o aplicada), inicio de cada tratamiento y fin de su carencia, visitas, muestras enviadas con el resultado esperado (7 días) o recibido, y vencimiento de medicamentos con existencias |
+  | Alimento | El día en que empieza cada fase del plan de alimento |
+  | Bioseguridad | Inspecciones hechas y la próxima recomendada (cada 30 días), inicio del vacío y *Galpón listo para otro lote* (14 días después de la saca) |
 
 ### Paso 12 · Ver cómo va el lote
 
@@ -312,7 +386,7 @@ El veterinario consulta, pero no registra. Si escribe **/registro**, el bot resp
 2. Revisa el historial en la pestaña **Atendidas**.
 
 **Qué le aparece:**
-- Tipos de alerta: **Salud** (mortalidad sobre el umbral, oxígeno en descenso, laboratorio positivo), **Ambiente** (temperatura, CO₂ o amoníaco fuera de rango), **Crecimiento** (*"Lote disparejo…"*, *"Ganancia diaria de … g en los últimos … días…"*), **Alimento** (*"Alimento para N días: quedan … kg…"*), **Vacuna** y **Visita**.
+- Tipos de alerta: **Salud** (mortalidad sobre el umbral, oxígeno en descenso, laboratorio positivo), **Ambiente** (temperatura, CO₂ o amoníaco fuera de rango), **Crecimiento** (*"Lote disparejo…"*, *"Ganancia diaria de … g en los últimos … días…"*), **Alimento** (*"Almacén de sacos: alimento para 2,5 días. Quedan … kg… Haz el pedido."*), **Vacuna** y **Visita**.
 - En cada alerta, quién la atendió y qué hizo, y el estado del correo: *enviado*, *no se pudo enviar*, *nadie la pidió por correo* o *envío no activo*.
 - Las de salud las atiende el veterinario. El productor las ve con el botón **Ver**.
 - **Aviso a SENASA:** si el laboratorio da **positivo a Newcastle o a influenza aviar** (PCR, cultivo o histopatología), la alerta dice *"Notificar a SENASA: … es de notificación obligatoria: comunícalo a la oficina de SENASA de tu zona…"*. El veterinario la atiende anotando la fecha y el medio del aviso, y queda en el registro sanitario del lote (*Avisos a SENASA*). La serología no la dispara: en un lote vacunado los títulos de Newcastle salen altos.
@@ -384,7 +458,7 @@ Las vacunas que programa el veterinario entran directo como **Por aplicar**, y l
 
 ### Paso 16 · Alimentación, bodega y costos
 
-**Quién:** Veterinario (plan); Productor y Operario (bodega); solo el Productor (costos). **Dónde:** **Alimentación**, **Bodega de alimento** y **Gestión → Costos del lote**.
+**Quién:** Veterinario (plan); Productor y Operario (bodega); solo el Productor (costos). **Dónde:** **Alimento** (pestañas Plan de alimento y Bodega) y **Dinero → Costos del lote**.
 
 **Plan de alimento:** el veterinario pulsa **Variar plan**, cambia la fase o el producto y escribe el motivo. Los demás lo ven en modo consulta. Aparece el plan con la fase de hoy marcada y el historial de cambios con su motivo.
 
@@ -461,7 +535,7 @@ Las vacunas que programa el veterinario entran directo como **Por aplicar**, y l
 
 ### Paso 19b · Compras y ventas para SUNAT
 
-**Quién:** Productor. **Dónde:** **Gestión → Compras y ventas (SUNAT)**.
+**Quién:** Productor. **Dónde:** **Dinero → pestaña Compras y ventas (SUNAT)**.
 
 **Qué hace:**
 1. La primera vez anota el **RUC de la empresa** (11 dígitos; el sistema revisa el dígito verificador). Sale también en el registro sanitario para SENASA.
@@ -476,7 +550,7 @@ Las vacunas que programa el veterinario entran directo como **Por aplicar**, y l
 
 ### Paso 20 · Comparar campañas
 
-**Quién:** Productor (y el veterinario, sin costos). **Dónde:** **Gestión → Comparativo**.
+**Quién:** Productor (y el veterinario, sin costos). **Dónde:** **Comparativo** (en «Más» para el productor; a la vista para el veterinario).
 
 **Qué hace:** elige el indicador en las pestañas: margen por ave, EPEF, conversión, mortalidad, peso de venta, costo por kg o antibióticos.
 
@@ -520,22 +594,25 @@ Las vacunas que programa el veterinario entran directo como **Por aplicar**, y l
 | 2 | Confirmar correo | Interesado | Su correo |
 | 3 | Revisar solicitud | Plataforma | Solicitudes |
 | 4 | Crear el cliente | Plataforma | Convertir en cliente |
-| 5 | Primer ingreso | Productor | Login → Cambiar clave |
-| 6 | Granja y galpones | Productor | Granjas y galpones |
-| 7 | Cuentas del equipo | Productor | Personal y ajustes |
-| 8 | Avisos por correo y Telegram | Todos / Productor | Personal y ajustes → Notificaciones |
-| 9 | Planes sanitarios | Veterinario | Protocolos |
+| 5 | Primer ingreso | Productor | Login → Cambiar clave → Hoy (Primeros pasos) |
+| 6 | Granja y galpones | Productor | Más → Granjas y galpones |
+| 7 | Cuentas del equipo | Productor | Más → Personal y ajustes |
+| 8 | Avisos por correo y Telegram | Todos / Productor | Notificaciones (en Personal y ajustes, Mi cuenta o Parámetros y cuenta) |
+| 9 | Planes sanitarios | Veterinario | Más → Protocolos y Parámetros y cuenta |
 | 10 | Abrir el lote | Productor | Lotes → Abrir lote |
-| 11 | Registro del día | Operario | Registro del día |
+| 11 | Registro del día | Operario | Hoy → Registrar ahora, o Registro del día |
+| 11b | Tareas del día y fechas | Productor / Operario | Hoy y Calendario |
 | 12 | Seguimiento | Productor | Panel del lote |
 | 13 | Alertas | Productor / Veterinario | Alertas |
-| 14 | Revisión de bajas | Veterinario | Mi bandeja → Revisión de bajas |
-| 15 | Vacunas y tratamientos | Veterinario y Operario | Vacunas y tratamientos |
-| 16 | Alimentación | Veterinario / Productor / Operario | Alimentación |
-| 17 | Seguimiento técnico | Veterinario | Visitas, Laboratorio, Bioseguridad, Medicamentos |
+| 13b | Enviar las bajas | Operario / Productor | Sanidad · Revisión de bajas |
+| 14 | Revisión de bajas | Veterinario | Mi bandeja → Sanidad · Revisión de bajas |
+| 15 | Vacunas y tratamientos | Veterinario y Operario | Sanidad · Vacunas y tratamientos |
+| 16 | Alimentación | Veterinario / Productor / Operario | Alimento · Plan de alimento y Bodega |
+| 17 | Seguimiento técnico | Veterinario | Sanidad · Visitas y Laboratorio; Más → Bioseguridad y Libro de medicamentos |
 | 18 | Cerrar el lote | Productor | Lotes → Cerrar lote |
-| 19 | Reportes | Productor | Lotes → Cerrados |
+| 19 | Reportes y exportación | Productor / Veterinario | Lotes → Descargar, o Panel → Descargar |
+| 19b | Compras y ventas SUNAT | Productor | Dinero → Compras y ventas (SUNAT) |
 | 20 | Comparar campañas | Productor / Veterinario | Comparativo |
-| 21 | Vacío sanitario | Productor / Operario | Bioseguridad → vuelve al paso 10 |
+| 21 | Vacío sanitario | Productor / Operario | Más → Bioseguridad → vuelve al paso 10 |
 
 El detalle con los datos de la demostración y lo que se debe ver en cada prueba está en [FLUJO_DE_PRUEBA.md](FLUJO_DE_PRUEBA.md).

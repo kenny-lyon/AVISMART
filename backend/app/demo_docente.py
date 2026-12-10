@@ -32,8 +32,12 @@ from .logic import evaluar_clima, evaluar_registro, fase_del_dia, peso_esperado,
 from .models import (
     AdjuntoLote,
     Alerta,
+    Bodega,
     CambioAlimento,
     CierreLote,
+    Comprobante,
+    CorreccionRegistro,
+    EnvioBajas,
     FaseAlimento,
     Galpon,
     GastoLote,
@@ -97,16 +101,17 @@ def _medicamentos_demo(db, organizacion_id: int, lotes: list, hoy: date, operari
     """Almacén de medicamentos: los usados en los tratamientos (con trazabilidad), uno por vencer, uno vencido y uno sin usar."""
     db.flush()
     tratamientos = {t.medicamento: t for t in db.query(Tratamiento).filter(Tratamiento.lote_id.in_([l.id for l in lotes]))}
-    for medicamento, lote_fab, ingreso_atras, vence_en, cantidad, unidad, usos in (
-        ("Amoxicilina", "AMX-2403", 95, 400, 2, "kg", [("Amoxicilina", 1.4)]),
-        ("Enrofloxacina 10 %", "EN2409B", 20, 540, 2, "L", [("Enrofloxacina 10 %", 1.2)]),
-        ("Doxiciclina", "DX-1187", 60, 20, 1, "kg", []),
-        ("Vitaminas AD3E + electrolitos", "VT-0921", 150, -5, 3, "L", [("Descarte", 0)]),
-        ("Toltrazuril", "TZ-5530", 30, 700, 1, "L", []),
+    # Números de registro de ejemplo (ficticios), con el formato que traen las etiquetas.
+    for medicamento, lote_fab, ingreso_atras, vence_en, cantidad, unidad, usos, registro in (
+        ("Amoxicilina", "AMX-2403", 95, 400, 2, "kg", [("Amoxicilina", 1.4)], "F.15.05.N.0318"),
+        ("Enrofloxacina 10 %", "EN2409B", 20, 540, 2, "L", [("Enrofloxacina 10 %", 1.2)], "F.04.02.I.0927"),
+        ("Doxiciclina", "DX-1187", 60, 20, 1, "kg", [], "F.15.05.N.0544"),
+        ("Vitaminas AD3E + electrolitos", "VT-0921", 150, -5, 3, "L", [("Descarte", 0)], "A.12.07.N.0061"),
+        ("Toltrazuril", "TZ-5530", 30, 700, 1, "L", [], "F.16.03.I.0712"),
     ):
         ingreso = IngresoMedicamento(
             organizacion_id=organizacion_id, medicamento=medicamento, lote_fabricante=lote_fab, vencimiento=hoy + timedelta(days=vence_en),
-            cantidad=cantidad, unidad=unidad, proveedor="Distribuidora Veterinaria del Sur", registro_senasa="",
+            cantidad=cantidad, unidad=unidad, proveedor="Distribuidora Veterinaria del Sur", registro_senasa=registro,
             documento=f"F001-{2000 + ingreso_atras}", fecha_ingreso=hoy - timedelta(days=ingreso_atras), usuario_id=operario.id,
             creado_en=_momento(hoy - timedelta(days=ingreso_atras), 10))
         db.add(ingreso)
@@ -300,6 +305,101 @@ def _bodega_demo(db, granja: Granja, lote: Lote, operario: Usuario, productor: U
         fecha = lote.fecha_ingreso + timedelta(days=dia)
         db.add(GastoLote(lote_id=lote.id, fecha=fecha, categoria=categoria, monto=monto, detalle=detalle, usuario_id=productor.id,
                          creada_en=_momento(fecha, 18)))
+
+
+def _ruc(base: str) -> str:
+    """RUC de ejemplo (ficticio) con su dígito verificador correcto."""
+    from .sunat import ruc_valido
+
+    return next(base + str(d) for d in range(10) if ruc_valido(base + str(d)))
+
+
+def _bajas_demo(db, lote: Lote, hoy: date, operario: Usuario, veterinario: Usuario):
+    """Bajas que envió el operario: las del brote (ya evaluadas, causa confirmada por el cultivo) y las de ayer,
+    que esperan el dictamen del veterinario. Va después de _laboratorio_demo (usa el cultivo del brote)."""
+    db.flush()
+    registros = {(r.fecha - lote.fecha_ingreso).days: r for r in db.query(RegistroDiario).filter(RegistroDiario.lote_id == lote.id)}
+    brote = registros[24]
+    db.add(EnvioBajas(registro_id=brote.id, lote_id=lote.id, usuario_id=operario.id,
+                      signos=json.dumps(["Respiran con ruido, estornudan o boquean", "Decaídas, con plumas erizadas"], ensure_ascii=False),
+                      observacion="Más bajas en la zona norte, junto a los bebederos que gotean.", enviado_en=_momento(brote.fecha, 8, 40)))
+    cultivo = db.query(MuestraLaboratorio).filter(MuestraLaboratorio.lote_id == lote.id, MuestraLaboratorio.tipo == "BACTERIOLOGIA").one()
+    revision = db.query(RevisionBajas).filter(RevisionBajas.registro_id == brote.id).one()
+    revision.causa = "Enfermedad respiratoria"
+    revision.metodo = "LABORATORIO"
+    revision.muestra_id = cultivo.id
+    revision.estado_causa = "CONFIRMADA"
+    revision.causa_confirmada = "Colibacilosis u otra infección bacteriana"
+    revision.confirmacion = "Cultivo de hígado y sacos aéreos: E. coli aislada, sensible a enrofloxacina."
+    revision.confirmada_en = _momento(cultivo.fecha_resultado, 16)
+    revision.confirmada_por = veterinario.id
+
+    # Ayer: el operario manda las bajas con lo que vio; quedan en la bandeja del veterinario.
+    ayer = registros.get((hoy - lote.fecha_ingreso).days - 1)
+    if ayer is not None and ayer.mortalidad > 0:
+        signos = ["Abdomen hinchado o con líquido"]
+        nota = "Dos aves con el abdomen hinchado, del lado de las cortinas."
+        db.add(EnvioBajas(registro_id=ayer.id, lote_id=lote.id, usuario_id=operario.id, signos=json.dumps(signos, ensure_ascii=False),
+                          observacion=nota, enviado_en=_momento(ayer.fecha, 18, 10)))
+        db.add(Alerta(lote_id=lote.id, tipo="SALUD", estado="NUEVA", requiere_veterinario=1, observacion="", fecha_ref=ayer.fecha,
+                      creada_en=_momento(ayer.fecha, 18, 10),
+                      mensaje=f"Bajas enviadas al veterinario: {ayer.mortalidad} aves del {ayer.fecha:%d/%m/%Y} ({operario.nombre}). "
+                              f"Observado: {'; '.join(signos + [nota])}."))
+
+
+def _correcciones_demo(db, lote: Lote, operario: Usuario, productor: Usuario):
+    """Historial de correcciones: una del operario dentro de las 24 h y una del productor fuera de plazo, con su motivo."""
+    db.flush()
+    registros = {(r.fecha - lote.fecha_ingreso).days: r for r in db.query(RegistroDiario).filter(RegistroDiario.lote_id == lote.id)}
+    r = registros[38]
+    db.add(CorreccionRegistro(registro_id=r.id, lote_id=lote.id, usuario_id=operario.id, creada_en=_momento(r.fecha, 19, 5),
+                              cambios=json.dumps({"alimento_kg": [round(r.alimento_kg + 50, 1), r.alimento_kg]}),
+                              motivo="Se anotó un saco de más.", fuera_de_plazo=0))
+    r = registros[30]
+    db.add(CorreccionRegistro(registro_id=r.id, lote_id=lote.id, usuario_id=productor.id, creada_en=_momento(r.fecha + timedelta(days=2), 10, 20),
+                              cambios=json.dumps({"mortalidad": [max(r.mortalidad - 2, 0), r.mortalidad]}),
+                              motivo="Faltaron las 2 bajas de la tarde: se revisó la hoja del galpón.", fuera_de_plazo=1))
+
+
+def _sunat_demo(db, organizacion: Organizacion, lotes: list, productor: Usuario):
+    """RUC de la empresa y comprobantes de ejemplo (ficticios). Quedan sin comprobante el sueldo, la última entrega
+    de alimento y las campañas antiguas, para mostrar la columna «Falta comprobante»."""
+    db.flush()
+    organizacion.ruc = _ruc("2060487215")
+    proveedores = {
+        "pollitos": (_ruc("2060318842"), "Distribuidora de pollitos BB del Sur S.A.C."),
+        "alimento": (_ruc("2060711250"), "Molino del Altiplano S.A.C."),
+        "gas": (_ruc("2060245519"), "Distribuidora de gas Altiplano S.A.C."),
+        "sanidad": (_ruc("2060139927"), "Distribuidora Veterinaria del Sur S.A.C."),
+        "luz": (_ruc("2010450067"), "Empresa regional de electricidad S.A.A."),
+        "veterinario": (_ruc("1042315678"), "Servicio veterinario (honorarios)"),
+        "cama": ("42318765", "Aserradero Quispe"),
+        "cliente": (_ruc("2060556341"), "Comercializadora de aves Juliaca S.A.C."),
+    }
+    numero = iter(range(1840, 9999))
+
+    def anotar(origen, origen_id, fecha, tipo, serie, quien):
+        documento, razon = proveedores[quien]
+        db.add(Comprobante(organizacion_id=organizacion.id, origen=origen, origen_id=origen_id, tipo=tipo, serie=serie,
+                           numero=str(next(numero)), fecha_emision=fecha, doc_tipo="6" if len(documento) == 11 else "1",
+                           doc_numero=documento, razon_social=razon, igv="INAFECTO" if tipo == "02" else "GRAVADO",
+                           usuario_id=productor.id, creado_en=_momento(fecha, 19)))
+
+    for lote in lotes:
+        anotar("POLLITOS", lote.id, lote.fecha_ingreso, "01", "F001", "pollitos")
+        if lote.cierre is not None:
+            anotar("VENTA", lote.cierre.id, lote.cierre.fecha_cierre, "01", "F001", "cliente")
+        gastos = {"CAMA": ("03", "B001", "cama"), "CALEFACCION": ("01", "F002", "gas"), "SANIDAD": ("01", "F003", "sanidad"),
+                  "SERVICIOS": ("01", "S001", "luz"), "VETERINARIO": ("02", "E001", "veterinario")}
+        for g in db.query(GastoLote).filter(GastoLote.lote_id == lote.id):
+            if g.categoria in gastos:
+                tipo, serie, quien = gastos[g.categoria]
+                anotar("GASTO", g.id, g.fecha, tipo, serie, quien)
+    entregas = (db.query(MovimientoBodega).join(Bodega, MovimientoBodega.bodega_id == Bodega.id).join(Granja, Bodega.granja_id == Granja.id)
+                .filter(Granja.organizacion_id == organizacion.id, MovimientoBodega.tipo == "INGRESO", MovimientoBodega.costo_total.isnot(None))
+                .order_by(MovimientoBodega.fecha).all())
+    for m in entregas[:-1]:
+        anotar("ALIMENTO", m.id, m.fecha, "01", "F004", "alimento")
 
 
 def _momento(dia: date, hora: int, minuto: int = 0) -> datetime:
@@ -507,6 +607,7 @@ def preparar() -> None:
             latitud=-15.5136,
             longitud=-70.1592,
             altitud_m=3849,
+            registro_senasa="0457-2025-SENASA-PUNO",  # ficticio
             organizacion_id=organizacion.id,
         )
         db.add(granja)
@@ -619,6 +720,12 @@ def preparar() -> None:
         _laboratorio_demo(db, actual, hoy, veterinario)
         _bioseguridad_demo(db, granja, galpones, hoy, operario, veterinario)
         _medicamentos_demo(db, organizacion.id, [anterior, actual], hoy, operario)
+        # SENASA, SUNAT, bajas enviadas y correcciones: sin generadores aleatorios, no cambian ninguna cifra de arriba.
+        _bajas_demo(db, actual, hoy, operario, veterinario)
+        _correcciones_demo(db, actual, operario, productor)
+        db.flush()
+        db.refresh(anterior)
+        _sunat_demo(db, organizacion, [anterior, actual], productor)
 
         db.commit()
         print(f"Respaldo previo: {respaldo}")

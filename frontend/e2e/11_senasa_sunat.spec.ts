@@ -1,19 +1,19 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { CUENTA, diaLocal, entrar, menu, verPantalla } from "./ayuda";
+import { CUENTA, diaLocal, entrar, menu, verPantalla, irA } from "./ayuda";
 
 /** SENASA: registro de la granja y registro sanitario del lote. SUNAT: RUC, comprobante de una compra y reporte del mes. */
 test.describe.serial("SENASA y SUNAT", () => {
   test("productor: anota el registro SENASA de la granja y descarga el registro sanitario", async ({ page }) => {
     await entrar(page, CUENTA.productor);
-    await menu(page).getByRole("link", { name: "Granjas y galpones" }).click();
+    await irA(page, "Granjas y galpones");
     await page.getByRole("button", { name: "Editar" }).first().click();
     const formulario = page.locator(".drawer");
     await formulario.getByLabel(/Registro SENASA/).fill("0451-2024-senasa");
     await formulario.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Reg. SENASA 0451-2024-SENASA")).toBeVisible();
 
-    await menu(page).getByRole("link", { name: "Lotes" }).click();
+    await irA(page, "Lotes");
     await page.locator("tbody tr").first().getByRole("button", { name: "Descargar" }).click();
     const panel = page.locator(".drawer");
     const [pdf] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: /Registro sanitario para SENASA \(PDF\)/ }).click()]);
@@ -23,7 +23,7 @@ test.describe.serial("SENASA y SUNAT", () => {
 
   test("productor: anota la factura de los pollitos y baja el reporte para SUNAT", async ({ page }) => {
     await entrar(page, CUENTA.productor);
-    await menu(page).getByRole("link", { name: "Compras y ventas (SUNAT)" }).click();
+    await irA(page, "Compras y ventas (SUNAT)");
     await verPantalla(page, "Compras y ventas (SUNAT)");
 
     // RUC de la empresa, con dígito verificador.

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CUENTA, entrar, menu } from "./ayuda";
+import { CUENTA, entrar, menu, irA } from "./ayuda";
 
 test("veterinario: fija la meta de mortalidad y el panel compara cada semana con ella", async ({ page }) => {
   await entrar(page, CUENTA.veterinario);
@@ -10,7 +10,7 @@ test("veterinario: fija la meta de mortalidad y el panel compara cada semana con
   await page.getByRole("button", { name: "Guardar meta" }).click();
   await expect(page.locator("[data-sileo-toast]").filter({ hasText: "Meta de mortalidad actualizada." })).toBeVisible();
 
-  await menu(page).getByRole("link", { name: "Panel del lote" }).click();
+  await irA(page, "Panel del lote");
   // La granja de prueba no tiene lotes cerrados: se compara con la meta del veterinario.
   const bloque = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: /Mortalidad por edad/ }) });
   await expect(bloque).toContainText("Meta del veterinario: 8 % a la saca (día 42)");

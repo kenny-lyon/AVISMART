@@ -2,8 +2,9 @@
 > avismart@0.1.0 dev
 > vite --host 127.0.0.1 --port 5173 --strictPort
 
+6:33:54 p.m. [vite] (client) Re-optimizing dependencies because vite config has changed
 
-  VITE v6.4.4  ready in 405 ms
+  VITE v6.4.4  ready in 731 ms
 
   ➜  Local:   http://127.0.0.1:5173/
   ➜  press h + enter to show help

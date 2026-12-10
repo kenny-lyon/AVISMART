@@ -411,7 +411,7 @@ export default function Sanidad() {
 
         {pestana === "vacunas" &&
           (vacunas.length === 0 ? (
-            <Vacio icono="sanidad" titulo="Sin vacunas programadas" texto="Programa el calendario del lote: Newcastle, bronquitis infecciosa, Gumboro…" />
+            <Vacio icono="sanidad" titulo="Sin vacunas programadas" texto="Programa las vacunas del lote: Newcastle, bronquitis infecciosa, Gumboro… Si el veterinario deja el plan del cliente en Protocolos, los lotes nuevos las traen programadas." />
           ) : (
             <div className="tabla-wrap">
               <table>

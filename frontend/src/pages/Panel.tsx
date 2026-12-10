@@ -359,7 +359,8 @@ export default function PanelPage() {
         sinPadding
       >
         {panel.registros.length === 0 ? (
-          <Vacio icono="registro" titulo="Aún no hay registros diarios" texto="El operario o el productor anota bajas, consumo y peso cada día." />
+          <Vacio icono="registro" titulo="Aún no hay registros diarios" texto="El operario o el productor anota bajas, consumo y peso cada día. Con el primero empiezan los indicadores y las alertas."
+            accion={puedeRegistrar && <Link className="btn" to="/registro">Registrar el día</Link>} />
         ) : (
           <div className="tabla-wrap">
             <table>

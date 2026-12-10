@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { CUENTA, entrar, menu } from "./ayuda";
+import { CUENTA, entrar, menu, irA } from "./ayuda";
 
 test("operario: corrige un registro del día y queda en el historial", async ({ page }) => {
   await entrar(page, CUENTA.operario);
-  await menu(page).getByRole("link", { name: "Panel del lote" }).click();
+  await irA(page, "Panel del lote");
 
   const dias = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "Últimos días" }) });
   const fila = dias.locator("tbody tr").first();

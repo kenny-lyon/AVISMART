@@ -64,7 +64,7 @@ from .models import (
     Usuario,
     Vacunacion,
 )
-from . import alertas_correo, antimicrobianos, balanza, bandeja, bot_telegram, bioseguridad, clima_local, comparativo, costos, estandares, evidencias, exportar, inventario, iot, laboratorio, medicamentos, mortalidad, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, senasa, sunat, uso, visitas
+from . import agenda, primeros_pasos, alertas_correo, antimicrobianos, balanza, bandeja, bot_telegram, bioseguridad, clima_local, comparativo, costos, estandares, evidencias, exportar, inventario, iot, laboratorio, medicamentos, mortalidad, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, senasa, sunat, uso, visitas
 from .textos import GuiaRemision, NombreEmpresa, NombreEmpresaOpcional, NombreLugar, NombrePersona
 from .notifications import estado_telegram, notificar_alertas, probar_telegram
 from .security import (
@@ -119,6 +119,8 @@ app.include_router(inventario.router)
 app.include_router(costos.router)
 app.include_router(comparativo.router)
 app.include_router(bandeja.router)
+app.include_router(agenda.router)
+app.include_router(primeros_pasos.router)
 app.include_router(visitas.router)
 app.include_router(antimicrobianos.router)
 app.include_router(protocolos.router)

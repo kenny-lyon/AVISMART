@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CUENTA, entrar, menu } from "./ayuda";
+import { abrirMas, CUENTA, entrar, menu } from "./ayuda";
 
 test.describe("Acceso", () => {
   test("la portada abre y lleva a iniciar sesión", async ({ page }) => {
@@ -15,18 +15,24 @@ test.describe("Acceso", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("productor: panel del lote y menú completo", async ({ page }) => {
+  test("productor: entra a «Hoy» con el menú corto y el resto en «Más»", async ({ page }) => {
     await entrar(page, CUENTA.productor);
-    await expect(page).toHaveURL(/\/panel$/);
-    for (const opcion of ["Registro del día", "Lotes", "Comparativo", "Granjas y galpones", "Personal y ajustes"]) {
+    await expect(page).toHaveURL(/\/hoy$/);
+    for (const opcion of ["Hoy", "Calendario", "Panel del lote", "Lotes", "Sanidad", "Alimento", "Dinero", "Alertas"]) {
+      await expect(menu(page).getByRole("link", { name: opcion, exact: true })).toBeVisible();
+    }
+    await expect(menu(page).getByRole("link", { name: "Granjas y galpones" })).toHaveCount(0);
+    await abrirMas(page);
+    for (const opcion of ["Registro del día", "Comparativo", "Granjas y galpones", "Personal y ajustes"]) {
       await expect(menu(page).getByRole("link", { name: opcion })).toBeVisible();
     }
   });
 
   test("operario: registra, pero no gestiona lotes ni personal", async ({ page }) => {
     await entrar(page, CUENTA.operario);
-    await expect(page).toHaveURL(/\/panel$/);
+    await expect(page).toHaveURL(/\/hoy$/);
     await expect(menu(page).getByRole("link", { name: "Registro del día" })).toBeVisible();
+    await abrirMas(page);
     await expect(menu(page).getByRole("link", { name: "Mi cuenta" })).toBeVisible();
     for (const opcion of ["Lotes", "Comparativo", "Granjas y galpones", "Personal y ajustes"]) {
       await expect(menu(page).getByRole("link", { name: opcion })).toHaveCount(0);
@@ -38,6 +44,7 @@ test.describe("Acceso", () => {
     await expect(page).toHaveURL(/\/veterinario$/);
     await expect(menu(page).getByRole("link", { name: "Mi bandeja" })).toBeVisible();
     await expect(menu(page).getByRole("link", { name: "Comparativo" })).toBeVisible();
+    await abrirMas(page);
     await expect(menu(page).getByRole("link", { name: "Registro del día" })).toHaveCount(0);
   });
 
@@ -51,7 +58,7 @@ test.describe("Acceso", () => {
 
   test("cerrar sesión vuelve al login y protege las pantallas", async ({ page }) => {
     await entrar(page, CUENTA.operario);
-    await expect(page).toHaveURL(/\/panel$/);
+    await expect(page).toHaveURL(/\/hoy$/);
     await page.getByRole("button", { name: "Cerrar sesión" }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/registro");

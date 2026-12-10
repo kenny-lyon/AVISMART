@@ -40,6 +40,8 @@ const Laboratorio = lazy(() => import("./pages/Laboratorio"));
 const Bioseguridad = lazy(() => import("./pages/Bioseguridad"));
 const Medicamentos = lazy(() => import("./pages/Medicamentos"));
 const Servicios = lazy(() => import("./pages/Servicios"));
+const Hoy = lazy(() => import("./pages/Hoy"));
+const Calendario = lazy(() => import("./pages/Calendario"));
 
 function Cargando() {
   return <p className="muted" style={{ padding: 32 }}>Cargando AviSmart…</p>;
@@ -100,6 +102,8 @@ export default function App() {
         <Route path="/propietario" element={<Navigate to="/plataforma/solicitudes" replace />} />
         <Route path="/solicitudes" element={<Navigate to="/plataforma/solicitudes" replace />} />
         <Route element={<ZonaCliente />}>
+          <Route path="/hoy" element={<Hoy />} />
+          <Route path="/calendario" element={<Calendario />} />
           <Route path="/panel" element={<Panel />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/alimentacion" element={<Alimentacion />} />

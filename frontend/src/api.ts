@@ -624,7 +624,7 @@ export function hoyLocal() {
 
 /** Primera pantalla de cada cuenta después de entrar. */
 export function inicio(usuario: Usuario) {
-  return usuario.rol === "PLATAFORMA" ? "/plataforma/clientes" : usuario.rol === "VETERINARIO" ? "/veterinario" : "/panel";
+  return usuario.rol === "PLATAFORMA" ? "/plataforma/clientes" : usuario.rol === "VETERINARIO" ? "/veterinario" : "/hoy";
 }
 
 export function fecha(iso: string) {

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { CUENTA, entrar, menu } from "./ayuda";
+import { CUENTA, entrar, menu, irA } from "./ayuda";
 
 test("productor: compara el lote con el manual de su línea", async ({ page }) => {
   await entrar(page, CUENTA.productor);
-  await menu(page).getByRole("link", { name: "Panel del lote" }).click();
+  await irA(page, "Panel del lote");
 
   const bloque = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: /Frente al estándar Cobb 500/ }) });
   await expect(bloque).toBeVisible();

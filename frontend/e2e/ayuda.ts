@@ -34,3 +34,28 @@ export const menu = (page: Page) => page.locator(".sidebar");
 export async function verPantalla(page: Page, titulo: string) {
   await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
 }
+
+/** Abre el grupo «Más» del menú si está cerrado. */
+export async function abrirMas(page: Page) {
+  const mas = menu(page).getByRole("button", { name: "Más" });
+  if ((await mas.count()) && (await mas.getAttribute("aria-expanded")) === "false") await mas.click();
+}
+
+/** Pantallas que se abren como pestaña dentro de una entrada del menú. */
+const SECCION: Record<string, string> = {
+  "Vacunas y tratamientos": "Sanidad", "Revisión de bajas": "Sanidad", Laboratorio: "Sanidad", "Visitas técnicas": "Sanidad",
+  "Costos del lote": "Dinero", "Compras y ventas (SUNAT)": "Dinero",
+};
+
+/** Va a una pantalla como lo haría una persona: desde el menú, el grupo «Más» o la pestaña de su sección. */
+export async function irA(page: Page, nombre: string) {
+  const seccion = SECCION[nombre];
+  if (seccion) {
+    await menu(page).getByRole("link", { name: seccion, exact: true }).click();
+    await page.locator(".modulo-tabs").getByRole("link", { name: nombre, exact: true }).click();
+    return;
+  }
+  const enlace = menu(page).getByRole("link", { name: nombre, exact: true });
+  if ((await enlace.count()) === 0) await abrirMas(page);
+  await enlace.click();
+}

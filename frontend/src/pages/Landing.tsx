@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { inicio } from "../api";
 import { useAuth } from "../auth";
 import "./landing.css";
 
@@ -93,7 +94,7 @@ function useAparecerAlBajar() {
 export default function Landing() {
   const { usuario } = useAuth();
   const [menu, setMenu] = useState(false);
-  const entrar = usuario ? "/panel" : "/login";
+  const entrar = usuario ? inicio(usuario) : "/login";
   // Portada: alterna el video y la imagen en movimiento cada SEGUNDOS_PANTALLA.
   const [paso, setPaso] = useState(0);
   const pantalla = paso % PANTALLAS;

@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { CUENTA, entrar, menu, verPantalla } from "./ayuda";
+import { CUENTA, entrar, menu, verPantalla, irA } from "./ayuda";
 
 /** Exportar en cualquier momento: reporte del lote en curso, CSV de registros y Excel de toda la organización. */
 test.describe("Exportar datos", () => {
   test("productor: descarga el reporte al día y el CSV del lote en curso", async ({ page }) => {
     await entrar(page, CUENTA.productor);
-    await menu(page).getByRole("link", { name: "Lotes" }).click();
+    await irA(page, "Lotes");
     await verPantalla(page, "Lotes");
     await page.locator("tbody tr").first().getByRole("button", { name: "Descargar" }).click();
 
@@ -30,7 +30,7 @@ test.describe("Exportar datos", () => {
 
   test("veterinario: descarga desde el panel, sin el reporte económico", async ({ page }) => {
     await entrar(page, CUENTA.veterinario);
-    await menu(page).getByRole("link", { name: "Panel del lote" }).click();
+    await irA(page, "Panel del lote");
     await page.getByRole("button", { name: "Descargar" }).click();
     const panel = page.locator(".drawer");
     await expect(panel.getByRole("button", { name: /Registros diarios \(CSV\)/ })).toBeVisible();

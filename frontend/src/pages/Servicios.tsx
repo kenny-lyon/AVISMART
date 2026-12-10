@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { inicio } from "../api";
 import { useAuth } from "../auth";
 import "./landing.css";
 
@@ -17,7 +18,7 @@ const SERVICIOS = [
 export default function Servicios() {
   const { usuario } = useAuth();
   const [menu, setMenu] = useState(false);
-  const entrar = usuario ? "/panel" : "/login";
+  const entrar = usuario ? inicio(usuario) : "/login";
 
   return (
     <div className="pf-page services-page">

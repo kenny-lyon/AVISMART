@@ -137,7 +137,7 @@ export default function Protocolos() {
         sinPadding
       >
         {plan.length === 0 && !esVet ? (
-          <Vacio icono="sanidad" titulo="Sin plan de vacunación" texto="El veterinario todavía no definió el plan." />
+          <Vacio icono="sanidad" titulo="Sin plan de vacunación" texto={esVet ? "Agrega cada vacuna con su día de vida. El plan se programa solo en cada lote nuevo." : "El veterinario todavía no definió el plan. Cuando lo haga, cada lote nuevo traerá sus vacunas programadas."} />
         ) : (
           <div className="tabla-wrap">
             <table>

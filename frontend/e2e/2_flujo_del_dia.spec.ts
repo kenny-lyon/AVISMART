@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CUENTA, diaLocal, entrar, fechaVista, menu, verPantalla } from "./ayuda";
+import { CUENTA, diaLocal, entrar, fechaVista, menu, verPantalla, irA } from "./ayuda";
 
 /**
  * Un día con muchas bajas, de punta a punta:
@@ -10,7 +10,7 @@ test.describe.serial("Flujo del día", () => {
 
   test("operario: registra el día con bajas sobre el umbral y recibe la alerta", async ({ page }) => {
     await entrar(page, CUENTA.operario);
-    await menu(page).getByRole("link", { name: "Registro del día" }).click();
+    await irA(page, "Registro del día");
     await verPantalla(page, "Registro del día");
     await expect(page.getByLabel("Día que se registra")).toHaveValue(hoy);
 
@@ -35,7 +35,7 @@ test.describe.serial("Flujo del día", () => {
 
   test("veterinario: el día aparece por revisar y deja su dictamen", async ({ page }) => {
     await entrar(page, CUENTA.veterinario);
-    await menu(page).getByRole("link", { name: "Revisión de bajas" }).click();
+    await irA(page, "Revisión de bajas");
     await verPantalla(page, "Revisión de bajas");
 
     const dia = page.locator("article.baja-dia").filter({ hasText: fechaVista(hoy) });
@@ -57,7 +57,7 @@ test.describe.serial("Flujo del día", () => {
 
   test("productor: ve el dictamen y la visita programada", async ({ page }) => {
     await entrar(page, CUENTA.productor);
-    await menu(page).getByRole("link", { name: "Revisión de bajas" }).click();
+    await irA(page, "Revisión de bajas");
     await page.getByRole("tab", { name: /Revisados/ }).click();
     const dia = page.locator("article.baja-dia").filter({ hasText: fechaVista(hoy) });
     await expect(dia).toContainText("Síndrome ascítico (mal de altura)");

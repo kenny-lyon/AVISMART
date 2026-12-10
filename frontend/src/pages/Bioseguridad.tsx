@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, fecha, hoyLocal, num } from "../api";
 import { useAuth } from "../auth";
 import { Ayuda, Campo, Drawer, DrawerForm, Estado, Icon, PageHeader, Panel, Seccion, Vacio, mensajeError, useToast } from "../components/ui";
@@ -91,7 +92,8 @@ export default function Bioseguridad() {
       />
 
       {datos.granjas.length === 0 ? (
-        <Panel><Vacio icono="granjas" titulo="Sin granjas" texto="Registra una granja con sus galpones para empezar." /></Panel>
+        <Panel><Vacio icono="granjas" titulo="Todavía no hay granjas" texto={usuario?.rol === "PRODUCTOR" ? "Registra tu granja con sus galpones: aquí llevarás las inspecciones y el vacío sanitario de cada galpón." : "Cuando el productor registre su granja, aquí verás las inspecciones y el vacío sanitario."}
+          accion={usuario?.rol === "PRODUCTOR" && <Link className="btn" to="/instalaciones">Registrar granja</Link>} /></Panel>
       ) : (
         <>
           <Panel

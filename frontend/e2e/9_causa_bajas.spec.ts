@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CUENTA, diaLocal, entrar, fechaVista, menu, verPantalla } from "./ayuda";
+import { CUENTA, diaLocal, entrar, fechaVista, menu, verPantalla, irA } from "./ayuda";
 
 /**
  * Causa de las bajas, de punta a punta: el operario envía las bajas con lo que vio → el veterinario deja la causa
@@ -10,7 +10,7 @@ test.describe.serial("Causa de las bajas", () => {
 
   test("operario: envía las bajas del día al veterinario", async ({ page }) => {
     await entrar(page, CUENTA.operario);
-    await menu(page).getByRole("link", { name: "Revisión de bajas" }).click();
+    await irA(page, "Revisión de bajas");
     await verPantalla(page, "Revisión de bajas");
     await page.getByRole("tab", { name: /Todos/ }).click();
     const articulo = page.locator("article.baja-dia").filter({ hasText: dia });
@@ -31,7 +31,7 @@ test.describe.serial("Causa de las bajas", () => {
 
   test("veterinario: deja la causa probable y manda muestras al laboratorio", async ({ page }) => {
     await entrar(page, CUENTA.veterinario);
-    await menu(page).getByRole("link", { name: "Revisión de bajas" }).click();
+    await irA(page, "Revisión de bajas");
     const articulo = page.locator("article.baja-dia").filter({ hasText: dia });
     await expect(articulo).toContainText("Cresta o patas moradas"); // le llegó en Por revisar
     await articulo.getByRole("button", { name: "Evaluar" }).click();
@@ -53,7 +53,7 @@ test.describe.serial("Causa de las bajas", () => {
     await expect(articulo.getByRole("button", { name: "Confirmar causa" })).toHaveCount(0);
 
     // Llega el resultado del laboratorio.
-    await menu(page).getByRole("link", { name: "Laboratorio" }).click();
+    await irA(page, "Laboratorio");
     await page.locator("tr").filter({ hasText: "Hígado y riñón" }).getByRole("button", { name: "Registrar resultado" }).click();
     await formulario.getByRole("combobox", { name: /^Resultado/ }).selectOption("POSITIVO");
     await formulario.getByLabel("Interpretación del veterinario").fill("Lesiones compatibles con hipertensión pulmonar.");
@@ -61,7 +61,7 @@ test.describe.serial("Causa de las bajas", () => {
     await expect(page.locator("[data-sileo-toast]").filter({ hasText: "Resultado registrado." })).toBeVisible();
 
     // Con el resultado, confirma la causa.
-    await menu(page).getByRole("link", { name: "Revisión de bajas" }).click();
+    await irA(page, "Revisión de bajas");
     await page.getByRole("tab", { name: /Causa por confirmar/ }).click();
     await articulo.getByRole("button", { name: "Confirmar causa" }).click();
     await expect(formulario).toContainText("Lesiones compatibles con hipertensión pulmonar.");
@@ -76,7 +76,7 @@ test.describe.serial("Causa de las bajas", () => {
 
   test("productor: ve las bajas por causa en el panel", async ({ page }) => {
     await entrar(page, CUENTA.productor);
-    await menu(page).getByRole("link", { name: "Panel del lote" }).click();
+    await irA(page, "Panel del lote");
     const bloque = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: /Bajas por causa/ }) });
     const ascitis = bloque.locator("tr").filter({ hasText: "Síndrome ascítico (mal de altura)" });
     await expect(ascitis).toBeVisible();

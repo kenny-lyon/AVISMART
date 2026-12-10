@@ -30,10 +30,16 @@ Guarda un respaldo de la base en `backend/respaldos/` y rehace **solo los datos 
 
 | Dónde | Qué queda |
 |---|---|
-| Granja | **Granja avícola Santa Rosa**: Juliaca, San Román, Puno, con su punto en el mapa |
-| Galpón 01 (6.000) | Lote **Cobb 500 activo en el día 40** (saca prevista el día 42), de San Fernando: 5.000 recibidos y 40 descartados. Tiene 39 días de registros, clima dos veces al día, 5 alertas atendidas y 1 abierta, 6 vacunas (1 por revisar) y un tratamiento con la carencia cumplida |
+| Empresa | RUC de ejemplo `20604872155` (ficticio) |
+| Granja | **Granja avícola Santa Rosa**: Juliaca, San Román, Puno, con su punto en el mapa y registro SENASA `0457-2025-SENASA-PUNO` (ficticio) |
+| Galpón 01 (6.000) | Lote **Cobb 500 activo en el día 40** (saca prevista el día 42), de San Fernando: 5.000 recibidos y 40 descartados. Tiene 39 días de registros, clima dos veces al día, 6 vacunas (1 por revisar) y un tratamiento con la carencia cumplida. Alertas: las de los días anteriores atendidas y 2 abiertas, una de ambiente y una de bajas enviadas |
 | Galpón 02 (5.000) | Campaña anterior **Ross 308 cerrada** hace 58 días, de Redondos, con su resultado económico y reportes |
 | Galpón 03 (5.000) | Libre, para abrir un lote en vivo |
+| Revisión de bajas | Bajas del brote (día 24) enviadas por el operario, con dictamen *posible brote* y causa confirmada por el cultivo (colibacilosis). Las de ayer, enviadas por el operario, esperan al veterinario en **Mi bandeja** |
+| Registro del día | Historial de correcciones: una del operario dentro de las 24 h (día 38) y una del productor fuera de plazo con su motivo (día 30) |
+| Libro de medicamentos | 5 ingresos con su registro SENASA (ficticio), lote del fabricante y vencimiento; uno por vencer y uno vencido |
+| Compras y ventas (SUNAT) | Comprobantes de ejemplo en los pollitos, el alimento, los gastos y la venta de la campaña anterior. Quedan **sin comprobante** el sueldo, la última entrega de alimento y las campañas antiguas, para mostrar *Falta comprobante* |
+| Comparativo | La campaña anterior y tres más antiguas (Cobb 500, Ross 308 con brote y Hubbard con heladas) |
 
 Los números de las secciones 2 a 5 son los que deja este comando. Se puede volver a correr las veces que haga falta.
 
@@ -393,7 +399,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 16. Comparativo de campañas
 
-1. **Gestión → Comparativo** (productor): la demostración trae 5 campañas: la actual (en curso), la anterior y tres más antiguas.
+1. **Más → Comparativo** (productor): la demostración trae 5 campañas: la actual (en curso), la anterior y tres más antiguas.
    - Cobb 500 de enero: buena campaña.
    - Ross 308 de marzo: brote en la semana 2.
    - Hubbard de mayo: heladas.
@@ -423,7 +429,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 18. Visitas técnicas
 
-1. **Sanidad y alimento → Visitas técnicas.** En la demostración hay tres visitas:
+1. **Sanidad → pestaña Visitas técnicas.** En la demostración hay tres visitas:
    - **Día 25 (por las bajas):** lote enfermo, aerosaculitis en la necropsia. El productor ya la leyó.
    - **Día 35 (rutina):** lote sano, pododermatitis de 35 puntos (bueno). Sin leer.
    - **Mañana:** programada.
@@ -463,7 +469,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 20. Protocolos del veterinario
 
-1. **Sanidad y alimento → Protocolos.** La demostración trae cinco recetas modelo: colibacilosis, enfermedad respiratoria, enteritis necrótica, coccidiosis y estrés por calor. También trae el plan de vacunación del cliente: Gumboro y bronquitis el día 14, Newcastle La Sota el 18 y Gumboro plus el 21.
+1. **Más → Protocolos.** La demostración trae cinco recetas modelo: colibacilosis, enfermedad respiratoria, enteritis necrótica, coccidiosis y estrés por calor. También trae el plan de vacunación del cliente: Gumboro y bronquitis el día 14, Newcastle La Sota el 18 y Gumboro plus el 21.
 2. **Nuevo protocolo** (veterinario): diagnóstico, medicamento, dosis, vía, días, carencia e indicaciones.
    - Carencia menor que la etiqueta → *"La carencia de … es de al menos N días según su etiqueta"*.
    - El productor ve los protocolos, pero no los edita.
@@ -478,7 +484,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 21. Laboratorio
 
-1. **Sanidad y alimento → Laboratorio.**
+1. **Sanidad → pestaña Laboratorio.**
    - **Respuesta a las vacunas** compara el GMT de los días 1 y 28.
      - Newcastle: de 4414 a 6468, con CV de 11 % (parejo).
      - Gumboro: de 5133 a 3446, con CV de 31 % (aceptable).
@@ -499,7 +505,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 22. Bioseguridad y vacío sanitario
 
-1. **Sanidad y alimento → Bioseguridad.**
+1. **Más → Bioseguridad.**
    - **Vacío sanitario:** Galpón 01 *Con lote*; Galpón 02 y 03 *Listo* (limpieza completa y más de 14 días de vacío).
    - **Inspecciones:** 77 % hace dos meses y 88 % hace 10 días, con lo que falta corregir.
 2. **Nueva inspección** (veterinario o productor): 17 puntos en 6 grupos, cada uno *Sí*, *No* o *No aplica*.
@@ -516,7 +522,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 23. Libro de medicamentos
 
-1. **Sanidad y alimento → Libro de medicamentos.** Aviso rojo: *1 lote vencido* (vitaminas VT-0921) y *1 por vencer* (doxiciclina DX-1187, en 20 días). El almacén está ordenado por vencimiento.
+1. **Más → Libro de medicamentos.** Aviso rojo: *1 lote vencido* (vitaminas VT-0921) y *1 por vencer* (doxiciclina DX-1187, en 20 días). El almacén está ordenado por vencimiento.
 2. **Registrar ingreso:** medicamento del catálogo, lote del fabricante, vencimiento, cantidad, unidad, registro SENASA, fecha, guía o factura y proveedor.
    - Vencimiento igual o anterior al ingreso → *"El producto ya llegó vencido…"*.
 3. **Registrar uso:** fecha, cantidad y el **tratamiento** del lote en el que se usó. Si no es un tratamiento, se escribe el motivo, por ejemplo descarte o devolución.
@@ -603,6 +609,110 @@ Para probarlo en la computadora: F12 → pestaña **Network (Red)** → en *No t
 9. **Reporte del mes (Excel)** → `avismart-sunat-AAAA-MM.xlsx` con *Resumen*, *Compras*, *Ventas* y *Sin comprobante*.
 10. Si se borra un gasto del lote o un ingreso de la bodega, su comprobante se borra con él.
 11. El veterinario y el operario no tienen *Compras y ventas (SUNAT)* en su menú.
+
+---
+
+## 29. Prueba automática del flujo completo
+
+`backend\tests\test_flujo_completo.py` recorre todo el uso del sistema con la API, en una base temporal (no toca la real ni envía correos):
+
+```
+cd backend
+.\.venv\Scripts\python.exe -m unittest tests.test_flujo_completo -v
+```
+
+Pasos que recorre, en orden. Si uno falla, el error dice *"Falló el paso «…»"* y la prueba se detiene ahí:
+
+1. Un cliente nuevo escribe desde Contacto. Mientras no confirme su correo, la plataforma no ve la solicitud.
+2. Le llega el correo con el enlace, lo confirma (el enlace sirve una sola vez) y a la plataforma le llega el aviso *Nueva solicitud*. La solicitud pasa a *Contactada*.
+3. La plataforma da de alta al cliente desde la solicitud. Al productor le llega el correo con su clave temporal y la solicitud queda como *Cliente*.
+4. Primer ingreso del productor: con la clave temporal no puede trabajar hasta cambiarla.
+5. Granja con registro SENASA y Galpón 01, con su almacén de sacos.
+6. El productor crea al veterinario y al operario. A cada uno le llega su clave y la cambia al entrar.
+7. El veterinario deja la receta modelo y el plan de vacunas.
+8. Llega el alimento de inicio y se abre el lote Cobb 500 de 3000 pollitos, con la guía de remisión y las vacunas de la incubadora.
+9. La campaña, 42 días de registros del operario:
+   - Alimento por fase y gastos.
+   - Vacunas del día 14 y 18: programar, aplicar y dar conformidad.
+   - Visita e inspección de bioseguridad el día 21.
+   - Día 25: 35 bajas. Llega la alerta, el operario envía las bajas, el veterinario da el dictamen *posible brote* con laboratorio, y el cultivo positivo confirma la causa.
+   - Día 26: tratamiento con enrofloxacina, que el veterinario valida.
+   - Día 28: PCR de Newcastle negativo, sin aviso a SENASA.
+   - Día 35: el intento de saca se rechaza por la carencia.
+   - Lecturas de clima de la última semana.
+10. Antes de la saca: ninguna baja, vacuna ni tratamiento queda pendiente y la carencia ya terminó.
+11. Cierre el día 42, con su ingreso y su margen. Después del cierre no se admiten más registros.
+12. Descargas:
+    - Reporte del lote en PDF y Excel.
+    - Registros diarios en CSV.
+    - Exportación de toda la empresa.
+    - Registro sanitario para SENASA, sin datos económicos.
+13. SUNAT: RUC de la empresa, factura de la venta y de los pollitos, y reporte del mes.
+14. La campaña aparece en el comparativo y se registra la limpieza del galpón vacío.
+
+---
+
+## 30. Hoy, calendario y menú corto
+
+Con la demostración del día (Galpón 01 en el día 40, saca el día 42):
+
+1. **Productor:** entra directo a **Hoy**. Arriba: *Granja avícola Santa Rosa · Galpón 01 · Cobb 500*, *Hoy · día 40* y *Saca en 2 días*. Debajo están los cuatro indicadores: aves vivas, mortalidad, último peso y conversión ajustada.
+2. **Para hoy**, de lo urgente a lo informativo. Cada tarea tiene un botón que lleva a su pantalla:
+   - *Falta el registro de hoy* → **Ver registro**.
+   - La alerta de temperatura de 26,4 °C → **Atender**.
+   - *Saca en 2 días… la carencia terminó el 02/12* → **Preparar cierre**.
+   - *Mañana empieza el alimento Retiro* → **Ver bodega**.
+   - *Mañana viene el veterinario* → **Ver visitas**.
+   - *1 informe de visita sin leer* → **Leer**.
+   - *1 compra o venta del mes sin comprobante* → **Anotar** (SUNAT).
+   - *Bodega: 106,7 sacos* (unos 5 días) → **Ver bodega**.
+3. **Próximos días** (los 7 siguientes): visita y Retiro mañana, saca el miércoles 9, resultado esperado de la ELISA de bronquitis el sábado 12. **Ver calendario**.
+4. **Calendario:** vista **Mes** (empieza en lunes). Colores por tipo: Producción en verde, Sanidad en azul, Alimento en amarillo y Bioseguridad en gris. Al hacer clic en un día se ve el detalle a la derecha, con **Abrir**, que lleva a su pantalla. Los filtros de arriba ocultan un tipo y, si hay varios galpones, se puede elegir uno. La vista **Agenda** muestra la lista por día; en el celular se abre así.
+   - Diciembre trae: fin de carencia de la enrofloxacina (2), muestra ELISA (5), visita y Retiro (8), **saca prevista** (9), resultado esperado (12), *Galpón 01 listo para otro lote* (23 = saca + 14 días de vacío), vencimiento de la doxiciclina y la próxima inspección de bioseguridad (27).
+   - Nadie carga estos eventos: salen del plan de vacunas, los tratamientos, las visitas, el laboratorio, el plan de alimento, la edad de saca, el vacío sanitario, las inspecciones y el libro de medicamentos.
+5. **Operario** (en el celular): entra a **Hoy**. Arriba, en grande, está *Primero: Falta el registro de hoy*, con el botón **Registrar ahora**. Debajo, *También hoy*. No ve la tarea de SUNAT ni la de informes sin leer.
+6. **Menú corto por rol.** Lo del día a día queda a la vista y lo demás va en **Más**, que se despliega y recuerda si lo dejaste abierto:
+
+   | Rol | A la vista | En «Más» |
+   |---|---|---|
+   | Productor | Hoy, Calendario, Panel del lote, Lotes, Sanidad, Alimento, Dinero, Alertas | Registro del día, Comparativo, Granjas y galpones, Bioseguridad, Libro de medicamentos, Protocolos, Cámara, Personal y ajustes |
+   | Operario | Hoy, Registro del día, Calendario, Sanidad, Bodega de alimento, Alertas | Panel del lote, Bioseguridad, Libro de medicamentos, Protocolos, Cámara, Mi cuenta |
+   | Veterinario | Mi bandeja, Calendario, Sanidad, Panel del lote, Comparativo, Alertas | Protocolos, Bioseguridad, Libro de medicamentos, Alimentación, Cámara, Parámetros y cuenta |
+
+7. **Pestañas.** Los módulos hermanos tienen una sola entrada en el menú y se recorren con pestañas arriba de la pantalla:
+   - **Sanidad:** Vacunas y tratamientos · Revisión de bajas · Laboratorio · Visitas técnicas.
+   - **Alimento:** Plan de alimento · Bodega.
+   - **Dinero** (solo el productor): Costos del lote · Compras y ventas (SUNAT).
+
+   La entrada del menú queda marcada en cualquiera de sus pestañas.
+8. El veterinario sigue entrando a **Mi bandeja**: es su «Hoy».
+9. **En el celular** (o con la ventana angosta), el menú lateral se esconde y abajo aparece una barra fija:
+   - Operario: **Hoy · Registrar · Calendario · Más**.
+   - Productor: **Hoy · Calendario · Panel · Más**.
+   - Veterinario: **Bandeja · Calendario · Sanidad · Más**.
+
+   El botón de la pantalla actual queda marcado en verde. **Más** abre el menú completo con su grupo «Más» ya desplegado. Los mensajes breves aparecen encima de la barra, sin taparla.
+
+Pruebas: `backend\tests\test_agenda.py` (fechas y tareas) y `frontend\e2e\12_hoy_calendario.spec.ts` (pantallas).
+
+### Primeros pasos (cliente nuevo)
+
+En la demostración no aparece porque ya está todo cargado. Para verlo, da de alta un cliente nuevo desde la plataforma (sección 1) y entra con su productor.
+
+1. En **Hoy** aparece **Primeros pasos**, con *0 de 7 listos*, una barra de avance y siete tarjetas en orden. La siguiente que toca está resaltada en verde.
+   1. Registra tu granja y sus galpones.
+   2. Crea las cuentas de tu equipo (dice cuál falta: veterinario, operario o ambos).
+   3. Plan de vacunas y recetas del veterinario (*Lo hace: Veterinario*).
+   4. Anota el alimento que tienes en la bodega.
+   5. Abre el primer lote.
+   6. Anota el primer registro del día (*Lo hace: Operario*).
+   7. Guarda el RUC de la empresa (*Opcional*).
+2. Nadie marca los pasos a mano: al registrar la granja, la tarjeta 1 pasa a ✓ y se resalta la 2. Lo mismo con las demás.
+3. Mientras el cliente no tenga lotes, la guía no se puede ocultar. Después aparece **Ocultar por ahora**. Al completar los obligatorios, la guía desaparece sola.
+4. El **veterinario** ve su propia guía en **Mi bandeja**: plan de vacunas, recetas modelo y revisar el umbral de mortalidad (opcional).
+5. Las pantallas que necesitan un lote (Panel, Registro, Sanidad…) ofrecen **Ver primeros pasos** mientras no hay ninguno. Varias pantallas vacías ahora traen el botón para empezar, por ejemplo **Registrar granja** en Bodega y Bioseguridad, o **Registrar el día** en el panel.
+
+Pruebas: `backend\tests\test_primeros_pasos.py` y `frontend\e2e\13_primeros_pasos.spec.ts`.
 
 ---
 

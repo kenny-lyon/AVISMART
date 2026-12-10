@@ -794,3 +794,142 @@ button.enlace { background: none; border: 0; padding: 0; font: inherit; font-wei
 .cobertura-barra { display: block; height: 8px; border-radius: 999px; background: var(--line-2); overflow: hidden; }
 .cobertura-barra span { display: block; height: 100%; border-radius: 999px; background: #1a7a52; }
 .uso-leyenda { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
+
+/* ------------------------------------------------------------ Menú «Más» y pestañas de módulo */
+.nav-grupo:first-of-type { margin-top: 8px; }
+.nav-mas { width: 100%; display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; padding: 8px 10px; border: 0; border-top: 1px solid rgba(255, 255, 255, .08); border-radius: 0; background: transparent; color: rgba(255, 255, 255, .55); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.nav-mas:hover:not(:disabled) { color: #fff; }
+.nav-mas:disabled { cursor: default; }
+.modulo-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: -4px 0 18px; padding: 4px; width: fit-content; max-width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+.modulo-tabs a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 7px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
+.modulo-tabs a:hover { background: var(--line-2); color: var(--ink); }
+.modulo-tabs a.activo { background: var(--forest); color: #fff; }
+@media (max-width: 560px) { .modulo-tabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; } .modulo-tabs a { white-space: nowrap; } }
+
+/* ------------------------------------------------------------ Eventos (colores por categoría) */
+.evento { display: block; padding: 3px 7px; border: 0; border-radius: 5px; font-size: 12px; line-height: 1.35; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evento.produccion { background: var(--green-soft); color: var(--forest-3); font-weight: 700; }
+.evento.sanidad { background: var(--info-soft); color: var(--info); }
+.evento.alimento { background: var(--alerta-soft); color: var(--alerta); }
+.evento.bioseguridad { background: var(--line-2); color: var(--ink); }
+.evento small { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 10.5px; opacity: .8; }
+
+/* ------------------------------------------------------------ Hoy */
+.hoy-saca { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--green-soft); color: var(--forest-3); font-weight: 700; font-size: 14px; }
+.hoy-primero { margin-bottom: 16px; padding: 18px 20px; background: var(--paper); border: 2px solid var(--alerta-fuerte); border-radius: 12px; box-shadow: var(--sombra); }
+.hoy-primero-etiqueta { color: var(--alerta); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.hoy-primero h2 { margin: 4px 0 2px; font-size: 20px; }
+.hoy-primero p { margin: 0 0 14px; color: var(--muted); }
+.btn.grande { min-height: 48px; padding: 0 22px; font-size: 16px; }
+@media (max-width: 560px) { .hoy-primero .btn.grande { width: 100%; } }
+.hoy-columnas { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; align-items: start; }
+.hoy-columnas > * { margin: 0; }
+@media (max-width: 1000px) { .hoy-columnas { grid-template-columns: 1fr; } }
+.hoy-tareas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hoy-tarea { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.hoy-tarea > div { flex: 1; min-width: 0; }
+.hoy-tarea b { display: block; font-size: 14.5px; }
+.hoy-tarea span:not(.hoy-punto) { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.hoy-tarea .btn { flex: 0 0 auto; }
+.hoy-punto { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.hoy-tarea.alta { border-color: #f5b5ad; background: #fff9f8; }
+.hoy-tarea.alta .hoy-punto { background: var(--riesgo-fuerte); }
+.hoy-tarea.media .hoy-punto { background: var(--info-fuerte); }
+.hoy-tarea.baja .hoy-punto { background: #9aa7a0; }
+@media (max-width: 560px) { .hoy-tarea { flex-wrap: wrap; } .hoy-tarea .btn { width: 100%; } }
+.hoy-proximos { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.hoy-proximos li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: start; }
+.hoy-proximos li > b { padding-top: 3px; font-size: 13.5px; }
+.hoy-proximos li > div { display: grid; gap: 5px; }
+.hoy-proximos .evento { cursor: pointer; white-space: normal; padding: 6px 9px; font-size: 13px; }
+
+/* ------------------------------------------------------------ Calendario */
+.cal-barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.cal-navegar { display: flex; align-items: center; gap: 8px; }
+.cal-navegar h2 { margin: 0 4px; min-width: 190px; text-align: center; font-size: 22px; }
+.cal-navegar .icon-btn { font-size: 20px; line-height: 1; }
+.cal-vistas { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--paper); }
+.cal-vistas button { padding: 8px 16px; border: 0; background: transparent; font-weight: 600; }
+.cal-vistas button.activo { background: var(--forest); color: #fff; }
+.cal-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
+.cal-chip { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.cal-chip input { margin: 0; width: auto; }
+.cal-chip.produccion { background: var(--green-soft); color: var(--forest-3); }
+.cal-chip.sanidad { background: var(--info-soft); color: var(--info); }
+.cal-chip.alimento { background: var(--alerta-soft); color: var(--alerta); }
+.cal-chip.bioseguridad { background: var(--line-2); color: var(--ink); }
+.cal-galpon { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 0 auto; color: var(--muted); }
+.cal-galpon select { width: auto; min-height: 34px; padding: 4px 30px 4px 10px; }
+.cal-mes { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.cal-mes > * { margin: 0; }
+@media (max-width: 1100px) { .cal-mes { grid-template-columns: 1fr; } }
+.cal-grilla-marco { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--sombra); }
+.cal-grilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 640px; }
+.cal-cabeza { padding: 10px 10px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
+.cal-celda { display: flex; flex-direction: column; gap: 3px; min-height: 106px; padding: 6px; border: 0; border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); background: transparent; text-align: left; min-width: 0; }
+.cal-celda:nth-child(7n + 7) { border-right: 0; }
+.cal-celda:hover { background: #fbfaf4; }
+.cal-celda.fuera .cal-num { color: #b3bcb6; }
+.cal-celda.elegido { background: #f4f8ef; box-shadow: inset 0 0 0 2px var(--green); }
+.cal-num { align-self: flex-start; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 999px; font-size: 13px; line-height: 24px; text-align: center; }
+.cal-celda.hoy .cal-num { background: var(--green); color: #fff; font-weight: 700; }
+.cal-mas { color: var(--muted); font-size: 12px; padding: 0 4px; }
+.cal-eventos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cal-evento { display: grid; gap: 2px; padding: 11px 13px; border-radius: 10px; border-left: 4px solid var(--line); background: #fff; }
+.cal-evento.produccion { border-left-color: var(--green); background: #f4f9f5; }
+.cal-evento.sanidad { border-left-color: var(--info-fuerte); background: #f5f9fd; }
+.cal-evento.alimento { border-left-color: var(--alerta-fuerte); background: #fffaf0; }
+.cal-evento.bioseguridad { border-left-color: #9aa7a0; background: #f7f8f4; }
+.cal-evento small { color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.cal-evento span { color: var(--muted); font-size: 13.5px; }
+.cal-evento .link-button { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 13.5px; }
+.cal-agenda { display: grid; gap: 18px; }
+.cal-agenda h3 { margin: 0 0 8px; font-size: 15px; color: var(--muted); }
+.cal-agenda section.hoy h3 { color: var(--green); }
+.cal-agenda section.pasado { opacity: .7; }
+.cal-chip input { width: 15px; height: 15px; min-height: 0; padding: 0; accent-color: currentColor; }
+.cal-celda .evento { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding: 0 6px; border-block: 3px solid transparent; font-size: 11.5px; line-height: 1.3; }
+
+/* ------------------------------------------------------------ Primeros pasos */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.primeros-pasos { border-top: 4px solid var(--green); }
+.pasos-progreso { height: 8px; margin-bottom: 16px; border-radius: 999px; background: var(--line-2); overflow: hidden; }
+.pasos-progreso span { display: block; height: 100%; border-radius: 999px; background: var(--green); transition: width .3s ease; }
+.pasos-tarjetas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.pasos-tarjetas li { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 4px 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.pasos-tarjetas li > div { display: grid; gap: 3px; }
+.pasos-tarjetas b { font-size: 14.5px; }
+.pasos-tarjetas li > div > span { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.pasos-tarjetas small { color: var(--info); font-size: 12px; font-weight: 700; }
+.pasos-tarjetas .btn { grid-column: 2; justify-self: start; align-self: end; margin-top: 8px; }
+.pasos-tarjetas li { grid-template-rows: 1fr auto; }
+.paso-num { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--line-2); color: var(--muted); font-weight: 800; font-size: 14px; }
+.pasos-tarjetas li.siguiente { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+.pasos-tarjetas li.siguiente .paso-num { background: var(--green); color: #fff; }
+.pasos-tarjetas li.hecho { background: #f8faf6; }
+.pasos-tarjetas li.hecho .paso-num { background: var(--ok-soft); color: var(--ok-fuerte); }
+.pasos-tarjetas li.hecho b { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(99, 112, 105, .45); }
+@media (max-width: 560px) { .pasos-tarjetas { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------ Barra inferior (celular) */
+.barra-inferior { display: none; }
+@media (max-width: 900px) {
+  .app.con-barra .topbar-menu { display: none; }
+  .app.con-barra .pagina { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .barra-inferior {
+    position: fixed; z-index: 55; left: 0; right: 0; bottom: 0;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+    background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(16, 47, 37, .06);
+  }
+  .barra-inferior a, .barra-inferior button {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; padding: 6px 0 2px;
+    border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none;
+  }
+  .barra-inferior a.activo, .barra-inferior button.activo { color: var(--green); font-weight: 800; }
+  .barra-inferior a.activo .barra-icono { background: var(--green-soft); }
+  .barra-icono { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: 999px; }
+  .barra-contador { position: absolute; top: -3px; right: 6px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--riesgo-fuerte); color: #fff; font-size: 10.5px; font-weight: 800; line-height: 18px; }
+  /* Los avisos emergentes no tapan la barra. */
+  [data-sileo-viewport][data-position^="bottom"] { bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
+}
