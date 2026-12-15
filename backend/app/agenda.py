@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
 
-from . import bioseguridad, catalogo, inventario, laboratorio, sunat
+from . import bioseguridad, catalogo, clima_local, inventario, laboratorio, noticias, sunat
 from .db import get_db
 from .logic import dia_vida, fechas_tratamiento
 from .models import (
@@ -347,3 +347,29 @@ def hoy(db: Session = Depends(get_db), usuario: Usuario = Depends(cliente)):
         "tareas": tareas(db, usuario, dia),
         "proximos": proximos,
     }
+
+
+@router.get("/api/hoy/clima")
+def hoy_clima(lote_id: int | None = None, db: Session = Depends(get_db), usuario: Usuario = Depends(cliente)):
+    """Clima de la granja del lote elegido (o de la primera granja con ubicación) y su pronóstico de los próximos días."""
+    org = organizacion_de(usuario)
+    granja = None
+    if lote_id is not None:
+        lote = next((l for l in _lotes(db, org) if l.id == lote_id), None)
+        if lote is None:
+            raise HTTPException(status_code=404, detail="Lote no encontrado")
+        granja = lote.galpon.granja
+    if granja is None or granja.latitud is None:
+        granja = next((g for g in db.query(Granja).filter(Granja.organizacion_id == org).order_by(Granja.id) if g.latitud is not None), granja)
+    if granja is None or granja.latitud is None or granja.longitud is None:
+        return {"disponible": False, "motivo": "Marca la ubicación de la granja en el mapa para ver el clima de la zona."}
+    clima = clima_local.pronostico(granja.latitud, granja.longitud, granja.altitud_m)
+    if clima is None:
+        return {"disponible": False, "motivo": "No se pudo consultar el clima de la zona en este momento."}
+    return {"disponible": True, "granja": granja.nombre, "ubicacion": granja.ubicacion, **clima}
+
+
+@router.get("/api/hoy/noticias")
+def hoy_noticias(usuario: Usuario = Depends(cliente)):
+    """Noticias recientes del sector avícola peruano (vacío si no hay conexión)."""
+    return {"noticias": noticias.recientes(), "mas": noticias.URL_MAS}

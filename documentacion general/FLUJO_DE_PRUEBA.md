@@ -399,7 +399,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 16. Comparativo de campañas
 
-1. **Más → Comparativo** (productor): la demostración trae 5 campañas: la actual (en curso), la anterior y tres más antiguas.
+1. **Lotes › Comparativo** (productor): la demostración trae 5 campañas: la actual (en curso), la anterior y tres más antiguas.
    - Cobb 500 de enero: buena campaña.
    - Ross 308 de marzo: brote en la semana 2.
    - Hubbard de mayo: heladas.
@@ -429,7 +429,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 18. Visitas técnicas
 
-1. **Sanidad → pestaña Visitas técnicas.** En la demostración hay tres visitas:
+1. **Sanidad › Visitas técnicas.** En la demostración hay tres visitas:
    - **Día 25 (por las bajas):** lote enfermo, aerosaculitis en la necropsia. El productor ya la leyó.
    - **Día 35 (rutina):** lote sano, pododermatitis de 35 puntos (bueno). Sin leer.
    - **Mañana:** programada.
@@ -469,7 +469,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 20. Protocolos del veterinario
 
-1. **Más → Protocolos.** La demostración trae cinco recetas modelo: colibacilosis, enfermedad respiratoria, enteritis necrótica, coccidiosis y estrés por calor. También trae el plan de vacunación del cliente: Gumboro y bronquitis el día 14, Newcastle La Sota el 18 y Gumboro plus el 21.
+1. **Sanidad › Protocolos.** La demostración trae cinco recetas modelo: colibacilosis, enfermedad respiratoria, enteritis necrótica, coccidiosis y estrés por calor. También trae el plan de vacunación del cliente: Gumboro y bronquitis el día 14, Newcastle La Sota el 18 y Gumboro plus el 21.
 2. **Nuevo protocolo** (veterinario): diagnóstico, medicamento, dosis, vía, días, carencia e indicaciones.
    - Carencia menor que la etiqueta → *"La carencia de … es de al menos N días según su etiqueta"*.
    - El productor ve los protocolos, pero no los edita.
@@ -484,7 +484,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 21. Laboratorio
 
-1. **Sanidad → pestaña Laboratorio.**
+1. **Sanidad › Laboratorio.**
    - **Respuesta a las vacunas** compara el GMT de los días 1 y 28.
      - Newcastle: de 4414 a 6468, con CV de 11 % (parejo).
      - Gumboro: de 5133 a 3446, con CV de 31 % (aceptable).
@@ -505,7 +505,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 22. Bioseguridad y vacío sanitario
 
-1. **Más → Bioseguridad.**
+1. **Granja › Bioseguridad** (productor; el operario y el veterinario: **Bioseguridad**).
    - **Vacío sanitario:** Galpón 01 *Con lote*; Galpón 02 y 03 *Listo* (limpieza completa y más de 14 días de vacío).
    - **Inspecciones:** 77 % hace dos meses y 88 % hace 10 días, con lo que falta corregir.
 2. **Nueva inspección** (veterinario o productor): 17 puntos en 6 grupos, cada uno *Sí*, *No* o *No aplica*.
@@ -522,7 +522,7 @@ El programa para el ESP32 y la ESP32-CAM, las conexiones y el contrato de datos 
 
 ## 23. Libro de medicamentos
 
-1. **Más → Libro de medicamentos.** Aviso rojo: *1 lote vencido* (vitaminas VT-0921) y *1 por vencer* (doxiciclina DX-1187, en 20 días). El almacén está ordenado por vencimiento.
+1. **Sanidad › Libro de medicamentos.** Aviso rojo: *1 lote vencido* (vitaminas VT-0921) y *1 por vencer* (doxiciclina DX-1187, en 20 días). El almacén está ordenado por vencimiento.
 2. **Registrar ingreso:** medicamento del catálogo, lote del fabricante, vencimiento, cantidad, unidad, registro SENASA, fecha, guía o factura y proveedor.
    - Vencimiento igual o anterior al ingreso → *"El producto ya llegó vencido…"*.
 3. **Registrar uso:** fecha, cantidad y el **tratamiento** del lote en el que se usó. Si no es un tratamiento, se escribe el motivo, por ejemplo descarte o devolución.
@@ -671,27 +671,28 @@ Con la demostración del día (Galpón 01 en el día 40, saca el día 42):
    - Diciembre trae: fin de carencia de la enrofloxacina (2), muestra ELISA (5), visita y Retiro (8), **saca prevista** (9), resultado esperado (12), *Galpón 01 listo para otro lote* (23 = saca + 14 días de vacío), vencimiento de la doxiciclina y la próxima inspección de bioseguridad (27).
    - Nadie carga estos eventos: salen del plan de vacunas, los tratamientos, las visitas, el laboratorio, el plan de alimento, la edad de saca, el vacío sanitario, las inspecciones y el libro de medicamentos.
 5. **Operario** (en el celular): entra a **Hoy**. Arriba, en grande, está *Primero: Falta el registro de hoy*, con el botón **Registrar ahora**. Debajo, *También hoy*. No ve la tarea de SUNAT ni la de informes sin leer.
-6. **Menú corto por rol.** Lo del día a día queda a la vista y lo demás va en **Más**, que se despliega y recuerda si lo dejaste abierto:
+6. **Menú por módulos.** Arriba, lo de todos los días. Debajo, los módulos agrupados en **Producción** y **Gestión**, que se despliegan con sus subopciones (▾):
 
-   | Rol | A la vista | En «Más» |
-   |---|---|---|
-   | Productor | Hoy, Calendario, Panel del lote, Lotes, Sanidad, Alimento, Dinero, Alertas | Registro del día, Comparativo, Granjas y galpones, Bioseguridad, Libro de medicamentos, Protocolos, Cámara, Personal y ajustes |
-   | Operario | Hoy, Registro del día, Calendario, Sanidad, Bodega de alimento, Alertas | Panel del lote, Bioseguridad, Libro de medicamentos, Protocolos, Cámara, Mi cuenta |
-   | Veterinario | Mi bandeja, Calendario, Sanidad, Panel del lote, Comparativo, Alertas | Protocolos, Bioseguridad, Libro de medicamentos, Alimentación, Cámara, Parámetros y cuenta |
+   | Rol | Arriba | Producción | Gestión |
+   |---|---|---|---|
+   | Productor | Hoy, Calendario, Alertas | Lote actual ▾, Lotes ▾, Sanidad ▾, Alimento ▾ | Dinero ▾, Granja ▾ |
+   | Operario | Hoy, Registro del día, Calendario, Alertas | Lote actual ▾, Sanidad ▾, Alimento ▾, Bioseguridad | — |
+   | Veterinario | Mi bandeja, Calendario, Alertas | Lote actual ▾, Sanidad ▾, Alimento ▾, Bioseguridad | — |
 
-7. **Pestañas.** Los módulos hermanos tienen una sola entrada en el menú y se recorren con pestañas arriba de la pantalla:
-   - **Sanidad:** Vacunas y tratamientos · Revisión de bajas · Laboratorio · Visitas técnicas.
-   - **Alimento:** Plan de alimento · Bodega.
-   - **Dinero** (solo el productor): Costos del lote · Compras y ventas (SUNAT).
+7. **Subopciones.** Al pulsar un módulo se despliega y se cierra el que estaba abierto:
+   - **Lote actual:** Panel del lote · Registro del día (productor) · Cámara · Comparativo (veterinario).
+   - **Lotes:** Lotes · Comparativo. **Granja:** Granjas y galpones · Bioseguridad.
+   - **Sanidad:** Vacunas y tratamientos · Revisión de bajas · Laboratorio · Visitas técnicas · Libro de medicamentos · Protocolos.
+   - **Alimento:** Plan de alimento · Bodega. **Dinero:** Costos del lote · Compras y ventas (SUNAT).
 
-   La entrada del menú queda marcada en cualquiera de sus pestañas.
+   Al entrar a una pantalla (también desde una alerta o un enlace), su módulo se abre solo y la subopción queda marcada en amarillo. La cuenta y los ajustes se abren pulsando el **nombre del usuario**, abajo a la izquierda.
 8. El veterinario sigue entrando a **Mi bandeja**: es su «Hoy».
 9. **En el celular** (o con la ventana angosta), el menú lateral se esconde y abajo aparece una barra fija:
    - Operario: **Hoy · Registrar · Calendario · Más**.
    - Productor: **Hoy · Calendario · Panel · Más**.
    - Veterinario: **Bandeja · Calendario · Sanidad · Más**.
 
-   El botón de la pantalla actual queda marcado en verde. **Más** abre el menú completo con su grupo «Más» ya desplegado. Los mensajes breves aparecen encima de la barra, sin taparla.
+   El botón de la pantalla actual queda marcado en verde. **Más** abre el menú lateral completo. Los mensajes breves aparecen encima de la barra, sin taparla.
 
 Pruebas: `backend\tests\test_agenda.py` (fechas y tareas) y `frontend\e2e\12_hoy_calendario.spec.ts` (pantallas).
 

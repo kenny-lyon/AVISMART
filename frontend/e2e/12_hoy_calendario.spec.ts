@@ -5,7 +5,12 @@ test.describe("Hoy y calendario", () => {
   test("operario: «Hoy» muestra lo del día y lleva al calendario", async ({ page }) => {
     await entrar(page, CUENTA.operario);
     await expect(page).toHaveURL(/\/hoy$/);
-    await expect(page.getByRole("heading", { level: 1, name: /^Hoy/ })).toBeVisible();
+    // Portada: la granja, el día de crianza y la fecha; al costado, el clima y las noticias.
+    const portada = page.getByRole("region", { name: "Tu granja hoy" });
+    await expect(portada.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(portada.getByText(/Hoy · Día \d+ de crianza/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Clima de la zona" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Noticias del sector" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Próximos días" })).toBeVisible();
 
     await page.getByRole("link", { name: "Ver calendario" }).click();

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api, avisarCambios, fecha, type Alerta } from "../api";
 import { useAuth } from "../auth";
 import { Campo, Drawer, Estado, PageHeader, Panel, Tabs, Vacio, mensajeError, useToast } from "../components/ui";
@@ -19,15 +20,29 @@ export default function Alertas() {
   const [nota, setNota] = useState("");
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const { search } = useLocation();
 
   async function cargar() {
-    setAlertas(await api<Alerta[]>("/alertas"));
+    const lista = await api<Alerta[]>("/alertas");
+    setAlertas(lista);
+    return lista;
   }
 
   useEffect(() => {
-    cargar().catch((err) => avisar(mensajeError(err), "riesgo"));
+    // Desde una tarjeta de Hoy (?tipo=AMBIENTE&lote=3): filtra ese tipo y abre la alerta abierta de ese lote.
+    const pedido = new URLSearchParams(search);
+    const tipoPedido = pedido.get("tipo");
+    const lotePedido = Number(pedido.get("lote")) || null;
+    cargar()
+      .then((lista) => {
+        if (!tipoPedido || !TIPOS[tipoPedido]) return;
+        setTipo(tipoPedido);
+        const abierta = lista.find((a) => a.tipo === tipoPedido && a.estado !== "ATENDIDA" && (!lotePedido || a.lote_id === lotePedido));
+        if (abierta) setDetalle(abierta);
+      })
+      .catch((err) => avisar(mensajeError(err), "riesgo"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [search]);
 
   function puede(alerta: Alerta) {
     if (alerta.estado === "ATENDIDA") return false;

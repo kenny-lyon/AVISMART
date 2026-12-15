@@ -848,6 +848,11 @@ button.enlace { background: none; border: 0; padding: 0; font: inherit; font-wei
 .hoy-punto { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
 .hoy-tarea.alta { border-color: #f5b5ad; background: #fff9f8; }
 .hoy-tarea.alta .hoy-punto { background: var(--riesgo-fuerte); }
+/* Al pasar el mouse la fila se nota: gris suave y se levanta; las urgentes, un rosado un poco más fuerte. */
+.hoy-tarea { cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease; }
+.hoy-tarea:hover { background: #f1f2ef; border-color: #d5d9d3; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16, 47, 37, .08); }
+.hoy-tarea.alta:hover { background: #fde9e6; border-color: #ef9d93; box-shadow: 0 6px 16px rgba(198, 40, 40, .12); }
+@media (prefers-reduced-motion: reduce) { .hoy-tarea, .hoy-tarea:hover { transition: none; transform: none; } }
 .hoy-tarea.media .hoy-punto { background: var(--info-fuerte); }
 .hoy-tarea.baja .hoy-punto { background: #9aa7a0; }
 @media (max-width: 560px) { .hoy-tarea { flex-wrap: wrap; } .hoy-tarea .btn { width: 100%; } }
@@ -946,4 +951,349 @@ button.enlace { background: none; border: 0; padding: 0; font: inherit; font-wei
   .barra-contador { position: absolute; top: -3px; right: 6px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--riesgo-fuerte); color: #fff; font-size: 10.5px; font-weight: 800; line-height: 18px; }
   /* Los avisos emergentes no tapan la barra. */
   [data-sileo-viewport][data-position^="bottom"] { bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* ---------------------------------------------------------------- Registro del día */
+.reg-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin-bottom: 20px; }
+.reg-titulo { display: grid; gap: 8px; justify-items: start; }
+.reg-titulo h1 { margin: 0; font-size: 30px; line-height: 1.1; }
+.reg-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 999px; background: var(--green-soft); color: var(--forest-3); font-size: 13px; font-weight: 700; }
+.reg-pasos { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+.reg-pasos li { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.reg-pasos li + li::before { content: ""; width: 26px; height: 2px; margin: 0 8px; border-radius: 2px; background: var(--line); }
+.reg-pasos li.hecho + li::before { background: var(--green); }
+.reg-paso-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.reg-pasos li.actual { color: var(--ink); }
+.reg-pasos li.actual .reg-paso-num { border-color: var(--forest-3); color: var(--forest-3); box-shadow: 0 0 0 4px var(--green-soft); }
+.reg-pasos li.hecho { color: var(--forest-3); }
+.reg-pasos li.hecho .reg-paso-num { border-color: var(--green); background: var(--green); color: #fff; }
+
+.reg-form { display: grid; gap: 14px; min-width: 0; }
+.reg-form > .aviso { margin: 0; }
+.reg-tarjeta { padding: 20px 22px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.reg-tarjeta h2 { margin: 0; font-size: 19px; }
+.reg-tarjeta-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.reg-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.reg-fecha { padding: 12px 14px; }
+.reg-fecha .relleno { max-width: 340px; }
+.reg-nota { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: #f4f6f1; color: var(--muted); font-size: 14px; }
+.reg-nota svg { color: var(--green); }
+.reg-tarjeta .pesaje-modo { margin-bottom: 16px; }
+.reg-tarjeta .pesaje-grupos .relleno-caja.mini { width: 130px; padding: 0 12px; }
+.reg-tarjeta .pesaje-grupo { grid-template-columns: 80px 130px 130px auto; }
+
+/* Campo relleno: fondo gris suave, etiqueta pequeña adentro, unidad al final. */
+.relleno { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.relleno.ancho { grid-column: 1 / -1; }
+.relleno-caja { display: grid; gap: 1px; margin: 0; padding: 9px 14px 8px; border: 1.5px solid transparent; border-radius: 12px; background: #f2f4ef; cursor: text; transition: background .15s, border-color .15s, box-shadow .15s; }
+.relleno-caja:hover { background: #ecefe8; }
+.relleno-caja:focus-within { border-color: var(--green); background: #fff; box-shadow: 0 0 0 4px rgba(40, 115, 84, .12); }
+.relleno-etiqueta, .relleno-titulo { color: var(--muted); font-size: 12px; font-weight: 600; }
+.relleno-titulo { color: var(--ink); font-size: 13px; }
+.relleno-control { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.relleno-control input, .relleno-control select, .chips input { flex: 1; min-width: 0; min-height: 30px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.relleno-control input:focus, .chips input:focus { outline: 0; }
+.relleno-control input::placeholder, .chips input::placeholder { color: #9aa59e; font-weight: 500; }
+.relleno-control input[readonly] { background: transparent; color: var(--forest-3); }
+.relleno-control em { color: var(--muted); font-size: 14px; font-style: normal; font-weight: 600; }
+.relleno-ayuda { color: var(--muted); font-size: 12px; line-height: 1.4; padding: 0 4px; }
+.relleno-ayuda b { color: var(--forest-3); }
+
+/* Interruptor sí/no */
+.interruptor { display: inline-flex; align-items: center; gap: 10px; padding: 4px 2px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.interruptor-riel { position: relative; width: 44px; height: 26px; border-radius: 999px; background: #cfd6cd; transition: background .18s; }
+.interruptor-riel span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s; }
+.interruptor[aria-checked="true"] .interruptor-riel { background: var(--green); }
+.interruptor[aria-checked="true"] .interruptor-riel span { transform: translateX(18px); }
+.interruptor:focus-visible { outline: 3px solid rgba(40, 115, 84, .25); outline-offset: 2px; border-radius: 8px; }
+
+/* Opciones en píldora (tipo de alimento) */
+.opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.opcion { padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
+.opcion:hover { border-color: #c2ccc1; background: #f7f9f5; }
+.opcion.activa { border-color: var(--forest-3); background: var(--forest-3); color: #fff; }
+.opcion small { font-weight: 500; opacity: .75; }
+
+/* Pesos como chips */
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 3px; }
+.chips input { flex: 1 0 120px; font-size: 15px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip button { display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; }
+.chip button:hover { background: var(--riesgo-soft); color: var(--riesgo); }
+
+/* Fotos como miniaturas + recuadro punteado */
+.evid-galeria { gap: 8px; }
+.evid-fila { display: flex; flex-wrap: wrap; gap: 10px; }
+.evid-foto { position: relative; width: 76px; height: 76px; }
+.evid-foto-ver { display: block; width: 100%; height: 100%; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line-2); cursor: zoom-in; }
+.evid-foto-ver .evid-mini { width: 100%; height: 100%; border-radius: 0; }
+.evid-foto-quitar { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); }
+.evid-foto-quitar:hover { background: var(--riesgo); }
+.evid-agregar { display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 1.5px dashed #bfcabd; border-radius: 12px; background: #fbfcf8; color: var(--forest-3); cursor: pointer; transition: border-color .15s, background .15s; }
+.evid-agregar:hover, .evid-agregar.encima { border-color: var(--forest-3); background: #f1f6f0; }
+.evid-agregar:disabled { cursor: progress; opacity: .7; }
+.evid-agregar small { font-size: 11px; }
+
+/* Referencia del lote */
+.reg-referencia { position: sticky; top: 84px; padding: 18px 20px; }
+.reg-referencia h2 { font-size: 17px; margin-bottom: 12px; }
+.reg-referencia h3 { margin: 18px 0 4px; color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.reg-ref-cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.reg-ref-cifras > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f4f6f1; }
+.reg-ref-cifras svg { color: var(--forest-3); margin-bottom: 4px; }
+.reg-ref-cifras span { color: var(--muted); font-size: 12px; }
+.reg-ref-cifras strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.reg-ref-cifras small { color: var(--muted); font-size: 11.5px; }
+
+/* Pie fijo: Guardar siempre a mano */
+.reg-pie { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 254, 249, .94); backdrop-filter: blur(8px); box-shadow: 0 8px 28px rgba(16, 47, 37, .12); }
+.reg-pie-estado { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--muted); font-size: 13px; font-weight: 600; }
+.reg-pie-estado svg { color: var(--green); }
+
+@media (max-width: 900px) {
+  .reg-referencia { position: static; }
+  .app.con-barra .reg-pie { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 560px) {
+  .reg-titulo h1 { font-size: 26px; }
+  .reg-pasos { width: 100%; justify-content: space-between; }
+  .reg-pasos li { gap: 5px; }
+  .reg-pasos li + li::before { width: auto; flex: 1; min-width: 6px; margin: 0 5px; }
+  .reg-pasos li + li { flex: 1; }
+  .reg-paso-num { width: 22px; height: 22px; font-size: 11px; }
+  .reg-paso-nombre { font-size: 11.5px; }
+  .reg-tarjeta { padding: 16px; }
+  .reg-campos { grid-template-columns: 1fr; }
+  .reg-pie-estado { display: none; }
+  .reg-pie .btn { flex: 1; }
+  .reg-tarjeta .pesaje-grupo { grid-template-columns: 64px 1fr 1fr auto; }
+  .reg-tarjeta .pesaje-grupos .relleno-caja.mini { width: auto; }
+}
+
+/* ---------------------------------------------------------------- «Hoy»: portada, clima y noticias */
+.hoy-tablero { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+.hoy-principal { min-width: 0; }
+.hoy-lateral { display: grid; gap: 16px; position: sticky; top: 84px; }
+.hoy-lateral > * { margin: 0; }
+/* La columna principal es más angosta por el costado: «Para hoy» y «Próximos días» van uno debajo del otro, y los
+   indicadores en 2 × 2, salvo en pantallas muy anchas. */
+.hoy-tablero .hoy-columnas { grid-template-columns: 1fr; }
+.hoy-tablero .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1600px) {
+  .hoy-tablero .hoy-columnas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hoy-tablero .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Tarjetas con dibujo a tinta: el dato a la izquierda y el dibujo a la derecha, apoyado en el borde de abajo.
+   «multiply» funde el papel blanco del dibujo con el fondo de la tarjeta (también con el rojo de alerta). */
+.kpi-dibujo { position: relative; min-height: 124px; overflow: hidden; border-color: transparent; box-shadow: none; }
+/* Un color suave por tarjeta; en alerta el fondo pasa a un rosado tibio (sin la franja de arriba). */
+.kpi-dibujo.tono-verde { background: #edf3e8; }
+.kpi-dibujo.tono-durazno { background: #fbeee2; }
+.kpi-dibujo.tono-azul { background: #e8f0f8; }
+.kpi-dibujo.tono-trigo { background: #f8f1dc; }
+.kpi-dibujo.riesgo { background: #fbe6e2; border-color: transparent; border-top-width: 1px; }
+.kpi-dibujo.riesgo.frio { background: #d5e5f6; }
+/* Tarjeta que es un enlace: se levanta un poco al pasar el mouse y muestra el foco al navegar con teclado. */
+.kpi-enlace { color: inherit; text-decoration: none; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
+.kpi-enlace:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(16, 47, 37, .10); }
+.kpi-enlace:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.kpi-accion { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--riesgo); }
+.kpi-dibujo.frio .kpi-accion { color: #1d5c96; }
+@media (prefers-reduced-motion: reduce) { .kpi-enlace, .kpi-enlace:hover { transition: none; transform: none; } }
+.kpi-dibujo.riesgo.frio strong { color: #1d5c96; }
+
+/* Galpón vivo: «bochorno» con calor, escarcha con frío. Corre ~10 s al aparecer la alerta y al pasar el mouse
+   (clase .animando); quieto, el dibujo igual muestra las ondas o los copos para que la alerta no dependa del movimiento. */
+.galpon-vivo { overflow: visible; }
+.galpon-vivo .termo-liquido { transform-box: fill-box; transform-origin: 50% 100%; }
+.galpon-vivo .termo-bulbo { transform-box: fill-box; transform-origin: center; }
+.galpon-vivo.frio .termo-liquido { stroke: #3b7fc4; transform: scaleY(.45); }
+.galpon-vivo.frio .termo-bulbo { fill: #3b7fc4; }
+.galpon-vivo .ondas path, .galpon-vivo .copos path { opacity: .85; }
+
+.kpi-dibujo.calor.animando { animation: bochorno 3.2s ease-in-out infinite; }
+.kpi-dibujo.frio.animando { animation: helada 3.2s ease-in-out infinite; }
+.kpi-dibujo.calor.animando .galpon-edificio { filter: url(#aire-caliente); }
+.kpi-dibujo.calor.animando .ondas path { animation: ola-sube 2.2s ease-out infinite; }
+.kpi-dibujo.calor.animando .ondas path:nth-child(2) { animation-delay: .7s; }
+.kpi-dibujo.calor.animando .ondas path:nth-child(3) { animation-delay: 1.4s; }
+.kpi-dibujo.calor.animando .termo-liquido { animation: termo-sube 2.2s ease-in-out infinite; }
+.kpi-dibujo.calor.animando .termo-bulbo { animation: termo-late 2.2s ease-in-out infinite; }
+.kpi-dibujo.frio.animando .copos path { animation: copo-cae 3s linear infinite; }
+.kpi-dibujo.frio.animando .copos path:nth-child(2) { animation-delay: 1s; }
+.kpi-dibujo.frio.animando .copos path:nth-child(3) { animation-delay: 2s; }
+
+@keyframes bochorno { 0%, 100% { background-color: #fbe6e2; } 50% { background-color: #f7d0c7; } }
+@keyframes helada { 0%, 100% { background-color: #d5e5f6; } 50% { background-color: #c2d8f1; } }
+@keyframes ola-sube {
+  0% { transform: translateY(6px); opacity: 0; }
+  35% { opacity: .95; }
+  100% { transform: translateY(-7px); opacity: 0; }
+}
+@keyframes termo-sube { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.2); } }
+@keyframes termo-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.13); } }
+@keyframes copo-cae {
+  0% { transform: translateY(-8px) rotate(0deg); opacity: 0; }
+  30% { opacity: .95; }
+  100% { transform: translateY(12px) rotate(60deg); opacity: 0; }
+}
+/* Bodega: ámbar cuando queda poco (bajo el aviso) y rojo con 2 días o menos. El último saco se desinfla y caen granos. */
+.kpi-dibujo.ambar { background: #fbe5c4; }
+.kpi-dibujo.ambar strong { color: #8a5300; }
+.sacos-vivos { overflow: visible; }
+.sacos-vivos .saco-ultimo { transform-box: fill-box; transform-origin: 50% 100%; }
+.sacos-vivos .granos circle { opacity: 0; }
+.kpi-dibujo.ambar.animando { animation: escasez 3.2s ease-in-out infinite; }
+.kpi-dibujo.critico.animando { animation: bochorno 3.2s ease-in-out infinite; }
+.kpi-dibujo.animando .saco-ultimo { animation: desinfla 3.2s ease-in-out infinite; }
+.kpi-dibujo.animando .granos circle { animation: grano-cae 1.6s ease-in infinite; }
+.kpi-dibujo.animando .granos circle:nth-child(2) { animation-delay: .5s; }
+.kpi-dibujo.animando .granos circle:nth-child(3) { animation-delay: 1s; }
+@keyframes escasez { 0%, 100% { background-color: #fbe5c4; } 50% { background-color: #f8d49c; } }
+@keyframes desinfla { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.05, .78); } }
+@keyframes grano-cae {
+  0% { transform: translateY(-3px); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(8px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-dibujo.animando, .kpi-dibujo.animando svg * { animation: none !important; }
+  .kpi-dibujo.animando .galpon-edificio { filter: none !important; }
+}
+.kpi-dibujo > div { position: relative; z-index: 1; max-width: 66%; }
+.kpi-ilustracion {
+  position: absolute; right: 14px; bottom: 12px; width: 32%; height: 72%;
+  object-fit: contain; object-position: right bottom; mix-blend-mode: multiply; pointer-events: none; user-select: none;
+}
+/* Tarjetas angostas (cuatro en fila o el celular): el dibujo arriba y el dato debajo, a todo el ancho. */
+@media (min-width: 1600px), (max-width: 560px) {
+  .kpi-dibujo { flex-direction: column; gap: 6px; }
+  .kpi-dibujo > div { max-width: none; }
+  .kpi-ilustracion { position: static; align-self: flex-end; width: 100%; height: 68px; }
+}
+@media (max-width: 560px) { .kpi-ilustracion { height: 52px; } }
+
+.hoy-portada { margin-bottom: 16px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radio); box-shadow: var(--sombra); }
+/* La foto se corre a la derecha (el pollo queda al costado del texto) y se oscurece abajo y a la izquierda. */
+.hoy-portada-imagen { position: relative; height: 260px; overflow: hidden; }
+.hoy-portada-imagen img { position: absolute; top: 0; right: 0; width: 118%; max-width: none; height: 100%; object-fit: cover; object-position: 30% 30%; display: block; }
+.hoy-portada-imagen::after { content: ""; position: absolute; inset: 0; background:
+  linear-gradient(0deg, rgba(10, 32, 22, .82) 0%, rgba(10, 32, 22, .35) 45%, rgba(10, 32, 22, 0) 70%),
+  linear-gradient(90deg, rgba(10, 32, 22, .6) 0%, rgba(10, 32, 22, .15) 50%, rgba(10, 32, 22, 0) 70%); }
+.hoy-portada-texto { position: absolute; z-index: 1; left: 28px; bottom: 24px; right: 28px; color: #fff; }
+.hoy-portada-texto .hoy-portada-dia { margin: 0 0 6px; color: var(--yellow); font: 700 21px/1.2 "Manrope", sans-serif; letter-spacing: -.01em; text-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
+.hoy-portada-dia b { font-weight: 800; }
+.hoy-portada-texto h1 { margin: 0; color: #fff; font: 800 34px/1.1 "Manrope", sans-serif; letter-spacing: -.03em; text-shadow: 0 2px 12px rgba(0, 0, 0, .25); }
+.hoy-portada-texto span { display: block; margin-top: 6px; color: rgba(255, 255, 255, .9); font-size: 15px; font-weight: 600; }
+/* Etiqueta del galpón arriba, sobre la foto. */
+.hoy-portada-imagen .hoy-galpon { position: absolute; z-index: 1; top: 16px; right: 16px; display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; background: rgba(255, 254, 249, .94); box-shadow: 0 4px 14px rgba(0, 0, 0, .15); color: var(--forest-3); font-size: 14px; font-weight: 700; }
+.hoy-portada-pie { display: grid; gap: 6px; padding: 12px 20px; font-size: 14px; }
+.hoy-portada-pie > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* Abajo: «Saca en N días» (o el galpón, con varios lotes) como etiqueta. */
+.hoy-portada-pie .hoy-saca { font-size: 14px; }
+.hoy-portada-pie .hoy-galpon { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; background: var(--green-soft); color: var(--forest-3); font-size: 14px; font-weight: 700; }
+.hoy-portada-pie span { margin-left: auto; color: var(--ink); font-weight: 700; text-align: right; }
+
+.clima-tarjeta { overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radio); box-shadow: var(--sombra); }
+/* Cielo dibujado según el tiempo real (estático): degradado propio de cada caso, sol, luna y estrellas, nubes, neblina,
+   lo que cae (llovizna, lluvia, lluvia fuerte, nieve, granizo) y rayos. Abajo, la banda con la temperatura y la curva. */
+.clima-cielo {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 236px; overflow: hidden; color: #fff;
+  background: linear-gradient(180deg, #1c63d6 0%, #3d8be8 48%, #86bdf5 100%);
+}
+.clima-cielo::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.clima-cielo.despejado::before {
+  background: radial-gradient(circle at 10% 8%, #fffdf3 0 5%, rgba(255, 238, 170, .85) 9%, rgba(255, 214, 110, .35) 20%, transparent 42%);
+}
+.clima-cielo.parcial { background: linear-gradient(180deg, #2c74dc 0%, #5098ea 50%, #9fcaf6 100%); }
+.clima-cielo.parcial::before {
+  background: radial-gradient(circle at 14% 12%, #fffdf3 0 4%, rgba(255, 238, 170, .75) 8%, rgba(255, 214, 110, .28) 17%, transparent 36%);
+}
+.clima-cielo.noche, .clima-cielo.noche-parcial { background: linear-gradient(180deg, #0c1733 0%, #1d2d57 55%, #3b4f84 100%); }
+.clima-cielo.noche::before, .clima-cielo.noche-parcial::before {
+  background:
+    radial-gradient(circle at 84% 14%, #fdf6d8 0 4%, rgba(253, 246, 216, .28) 8%, transparent 18%),
+    radial-gradient(1.4px 1.4px at 18% 22%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 34% 10%, #fff 99%, transparent),
+    radial-gradient(1.6px 1.6px at 52% 26%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 66% 8%, #fff 99%, transparent),
+    radial-gradient(1.3px 1.3px at 8% 40%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 44% 44%, #fff 99%, transparent);
+}
+.clima-cielo.nublado { background: linear-gradient(180deg, #5f7590 0%, #8ea2b8 55%, #c3cfdb 100%); }
+.clima-cielo.neblina { background: linear-gradient(180deg, #8494a5 0%, #a9b5c1 55%, #cfd6dd 100%); }
+.clima-cielo.llovizna { background: linear-gradient(180deg, #557090 0%, #7d95af 55%, #a9bacb 100%); }
+.clima-cielo.lluvia { background: linear-gradient(180deg, #2f435c 0%, #4f6680 55%, #7d93aa 100%); }
+.clima-cielo.tormenta { background: linear-gradient(180deg, #161e2b 0%, #2c394c 55%, #4e5f75 100%); }
+.clima-cielo.nieve { background: linear-gradient(180deg, #7489a2 0%, #9fb0c3 55%, #c8d3df 100%); }
+/* De noche con nubes, lluvia, etc.: un velo oscuro encima del cielo (debajo de la banda con el texto). */
+.clima-cielo.de-noche::after { content: ""; position: absolute; inset: 0; background: rgba(6, 12, 30, .4); pointer-events: none; }
+.clima-banda { z-index: 1; }
+
+.clima-nube { position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .08)); }
+.clima-cae {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 10%, #000 22%, #000 38%, rgba(0, 0, 0, .2) 52%, transparent 70%);
+  mask-image: linear-gradient(180deg, transparent 10%, #000 22%, #000 38%, rgba(0, 0, 0, .2) 52%, transparent 70%);
+}
+.clima-rayo { position: absolute; left: 34%; top: 44px; width: 28px; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255, 224, 102, .8)); }
+.clima-niebla { position: absolute; inset: 0; pointer-events: none; }
+.clima-niebla span { position: absolute; left: -10%; right: -10%; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .5); filter: blur(9px); }
+.clima-niebla span:nth-child(1) { top: 34px; }
+.clima-niebla span:nth-child(2) { top: 70px; left: 10%; }
+.clima-niebla span:nth-child(3) { top: 104px; right: 20%; }
+
+.clima-banda { position: relative; padding: 16px 0 0; background: linear-gradient(180deg, rgba(8, 20, 40, .06) 0%, rgba(8, 20, 40, .22) 100%); }
+.clima-ahora { display: flex; align-items: baseline; gap: 12px; padding: 0 20px; text-shadow: 0 1px 8px rgba(0, 0, 0, .18); }
+.clima-ahora strong { font: 800 50px/1 "Manrope", sans-serif; letter-spacing: -.04em; }
+.clima-ahora sup { margin-left: 2px; font-size: 20px; font-weight: 700; vertical-align: super; }
+.clima-ahora span { font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, .92); }
+.clima-estado { margin: 0; padding: 0 20px 18px; font-size: 14px; font-weight: 600; }
+
+/* Curva del día: área amarilla translúcida con su borde, máxima y mínima rotuladas y un punto en la hora actual. */
+.clima-curva { position: relative; height: 92px; margin-top: 4px; cursor: crosshair; }
+.clima-curva svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.clima-curva-linea { fill: none; stroke: #ffd34d; stroke-width: 2.2; }
+.clima-curva-punto {
+  position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #f2c230; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0, 0, 0, .25);
+  transform: translate(-50%, -50%); pointer-events: none;
+}
+.clima-curva-etiqueta { position: absolute; transform: translate(-50%, -150%); font-size: 12px; font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, .3); pointer-events: none; }
+.clima-curva-dato {
+  position: absolute; bottom: 8px; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: rgba(12, 24, 44, .82);
+  font-size: 12px; font-weight: 700; white-space: nowrap; pointer-events: none;
+}
+.clima-dias { list-style: none; margin: 0; padding: 4px 20px 8px; }
+.clima-dias li { display: grid; grid-template-columns: minmax(0, 1fr) auto 38px 34px; align-items: center; gap: 10px; padding: 10px 0; font-size: 14px; }
+.clima-dias li + li { border-top: 1px solid var(--line); }
+.clima-dia-icono { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.clima-dia-icono small { color: var(--info-fuerte); font-size: 11.5px; font-weight: 700; }
+.clima-dias b { text-align: right; }
+.clima-dias em { color: var(--muted); font-style: normal; text-align: right; }
+
+.noticias { list-style: none; margin: 0; padding: 0; }
+.noticias li { padding: 11px 0; }
+.noticias li + li { border-top: 1px solid var(--line); }
+.noticias li:first-child { padding-top: 0; }
+.noticias small { display: block; margin-bottom: 3px; color: var(--muted); font-size: 12px; }
+.noticias a { color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.4; text-decoration: none; }
+.noticias a:hover { color: var(--forest-3); text-decoration: underline; }
+.noticias-mas { display: block; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--forest-3); font-size: 14px; font-weight: 700; text-align: center; text-decoration: none; }
+.noticias-mas:hover { text-decoration: underline; }
+
+@media (max-width: 1280px) {
+  .hoy-tablero .hoy-columnas { grid-template-columns: 1fr; }
+  .hoy-tablero .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1000px) {
+  .hoy-tablero { grid-template-columns: 1fr; }
+  .hoy-lateral { position: static; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+}
+@media (max-width: 560px) {
+  .hoy-portada-imagen { height: 170px; }
+  .hoy-portada-texto { left: 16px; right: 16px; bottom: 14px; }
+  .hoy-portada-texto h1 { font-size: 23px; }
+  .hoy-portada-texto span { font-size: 13px; }
+  .hoy-portada-texto .hoy-portada-dia { font-size: 16px; }
+  .hoy-portada-imagen .hoy-galpon { top: 10px; right: 10px; padding: 5px 10px; font-size: 12.5px; }
+  .hoy-portada-pie { padding: 10px 14px; font-size: 13px; }
 }

@@ -89,14 +89,16 @@ async function abrir(adjunto: Adjunto) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Zona para adjuntar evidencias de una sección (se usa dentro de «Abrir lote»). */
-export function ZonaEvidencia({ seccion, ayuda, obligatoria = false, archivos, ruta, onCambio }: {
+/** Zona para adjuntar evidencias de una sección (se usa dentro de «Abrir lote»).
+    `galeria`: miniaturas en fila y un recuadro punteado «+» para agregar (registro del día). */
+export function ZonaEvidencia({ seccion, ayuda, obligatoria = false, archivos, ruta, onCambio, galeria = false }: {
   seccion: Seccion;
   ayuda: string;
   obligatoria?: boolean;
   archivos: Adjunto[];
   ruta: string;
   onCambio: (archivos: Adjunto[]) => void;
+  galeria?: boolean;
 }) {
   const entrada = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(0);
@@ -132,6 +134,44 @@ export function ZonaEvidencia({ seccion, ayuda, obligatoria = false, archivos, r
     } catch (err) {
       setError(mensajeError(err, "No se pudo quitar el archivo"));
     }
+  }
+
+  if (galeria) {
+    return (
+      <div className="campo ancho evid-galeria">
+        <span className="campo-label con-info">
+          <span>{TITULOS[seccion]} <small className="muted">· opcional</small></span>
+          {ayuda && <Ayuda titulo={`${TITULOS[seccion]} · opcional`}>{ayuda}</Ayuda>}
+        </span>
+        <div className="evid-fila">
+          {archivos.map((a) => (
+            <div key={a.id} className="evid-foto" title={a.nombre}>
+              <button type="button" className="evid-foto-ver" onClick={() => abrir(a).catch(() => undefined)} aria-label={`Ver ${a.nombre}`}>
+                <Miniatura adjunto={a} />
+              </button>
+              <button type="button" className="evid-foto-quitar" aria-label={`Quitar ${a.nombre}`} title="Quitar" onClick={() => quitar(a)}>×</button>
+            </div>
+          ))}
+          {!lleno && (
+            <button
+              type="button"
+              className={`evid-agregar${encima ? " encima" : ""}`}
+              onClick={() => entrada.current?.click()}
+              disabled={subiendo > 0}
+              aria-label={`Agregar ${TITULOS[seccion].toLowerCase()}`}
+              title="Foto o PDF · hasta 5 MB"
+              onDragOver={(e) => { e.preventDefault(); setEncima(true); }}
+              onDragLeave={() => setEncima(false)}
+              onDrop={(e) => { e.preventDefault(); setEncima(false); agregar(e.dataTransfer.files); }}
+            >
+              {subiendo > 0 ? <small>Subiendo…</small> : <Icon name="mas" size={22} />}
+            </button>
+          )}
+        </div>
+        <input ref={entrada} type="file" accept={ACEPTA} multiple hidden onChange={(e) => agregar(e.target.files)} />
+        {error && <p className="error-clave">{error}</p>}
+      </div>
+    );
   }
 
   return (
