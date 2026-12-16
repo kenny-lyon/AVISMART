@@ -1,0 +1,11 @@
+# Solo entra lo que necesita la web: el código del frontend y su Caddyfile. Nada de datos ni secretos.
+*
+!frontend/
+!despliegue/Caddyfile.coolify
+frontend/node_modules
+frontend/dist
+frontend/e2e-informe
+frontend/e2e-resultados
+frontend/**/*.log
+frontend/tsconfig.tsbuildinfo
+frontend/.env*

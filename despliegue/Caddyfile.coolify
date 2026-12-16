@@ -1,0 +1,50 @@
+# AviSmart en Coolify: el proxy de Coolify recibe HTTPS y entrega aquí por HTTP (puerto 80).
+# Caddy sirve la web compilada y pasa /api a la API. Lo usa web.coolify.Dockerfile (va dentro de la imagen).
+{
+	auto_https off
+	admin off
+	servers {
+		# El proxy de Coolify llega desde la red interna de Docker: se creen sus X-Forwarded-*.
+		trusted_proxies static private_ranges
+		# X-Forwarded-For se lee de derecha a izquierda y se toma la primera IP que no es interna:
+		# así un visitante no puede hacerse pasar por otra IP escribiendo el encabezado él mismo.
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), geolocation=(self), microphone=()"
+		-Server
+	}
+
+	handle /api/* {
+		# Fotos y guías de hasta 30 MB.
+		request_body {
+			max_size 30MB
+		}
+		reverse_proxy api:8000 {
+			# La API recibe una sola IP: la del visitante, ya validada arriba.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	handle {
+		root * /srv
+		# Los archivos de /assets llevan una huella en el nombre: se guardan un año.
+		# El resto (index.html, sw.js, rutas de la aplicación) se revisa siempre, para que las versiones nuevas lleguen.
+		@huella path /assets/*
+		@sin_huella not path /assets/*
+		header @huella Cache-Control "public, max-age=31536000, immutable"
+		header @sin_huella Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

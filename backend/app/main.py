@@ -1,4 +1,5 @@
 import hashlib
+import ipaddress
 import json
 import re
 import os
@@ -728,12 +729,33 @@ def salud():
     return {"ok": True, "nombre": "AviSmart"}
 
 
+def _proxy_confiable(directa: str | None, confiables: set[str]) -> bool:
+    """La conexión viene de un proxy conocido: por nombre/IP exacta o dentro de un rango (172.16.0.0/12),
+    para servidores donde el proxy no tiene IP fija (Coolify)."""
+    if not directa:
+        return False
+    if directa in confiables:
+        return True
+    try:
+        ip = ipaddress.ip_address(directa)
+    except ValueError:
+        return False
+    for rango in confiables:
+        if "/" in rango:
+            try:
+                if ip in ipaddress.ip_network(rango, strict=False):
+                    return True
+            except ValueError:
+                continue
+    return False
+
+
 def _ip_cliente(request: Request) -> str | None:
-    """IP real del visitante. Solo se confía en X-Forwarded-For si viene de un proxy conocido (Vite/Nginx)."""
+    """IP real del visitante. Solo se confía en X-Forwarded-For si viene de un proxy conocido (Vite/Caddy)."""
     directa = request.client.host if request.client else None
     reenviada = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    confiables = {p.strip() for p in os.getenv("AVISMART_PROXIES_CONFIABLES", "127.0.0.1,::1,localhost").split(",")}
-    if reenviada and directa in confiables:
+    confiables = {p.strip() for p in os.getenv("AVISMART_PROXIES_CONFIABLES", "127.0.0.1,::1,localhost").split(",") if p.strip()}
+    if reenviada and _proxy_confiable(directa, confiables):
         return reenviada[:64]
     return directa
 

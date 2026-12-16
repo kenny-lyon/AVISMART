@@ -11,3 +11,6 @@ backend/ml/salidas/
 documentacion general/manuales_lineas/*.pdf
 frontend/e2e-informe/
 frontend/e2e-resultados/
+
+# Datos locales: registros del servidor (traen IPs de los visitantes).
+*.log
