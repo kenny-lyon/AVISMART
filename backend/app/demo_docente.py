@@ -574,9 +574,10 @@ def _evidencias_demo(db, lote: Lote, productor: Usuario) -> None:
                            subido_en=datetime.combine(lote.fecha_ingreso, time(9, 30))))
 
 
-def preparar() -> None:
+def preparar(respaldar: bool = True) -> None:
+    """`respaldar=False` lo usa la demostración diaria (demo_diaria): ahí ya existe la copia automática del día."""
     hoy = date.today()
-    respaldo = _respaldar()
+    respaldo = _respaldar() if respaldar else None
     db = SessionLocal()
     try:
         productor = db.query(Usuario).filter_by(email="productor@avismart.local").one()
@@ -728,7 +729,8 @@ def preparar() -> None:
         _sunat_demo(db, organizacion, [anterior, actual], productor)
 
         db.commit()
-        print(f"Respaldo previo: {respaldo}")
+        if respaldo:
+            print(f"Respaldo previo: {respaldo}")
         print(f"Granja: {granja.nombre} · {granja.ubicacion}")
         print(f"Galpón 01: lote Cobb 500 activo, ingreso {ingreso:%d/%m/%Y} (día 40, saca prevista el {(ingreso + timedelta(days=42)):%d/%m/%Y})")
         print(f"Galpón 02: lote Ross 308 cerrado el {fecha_faena:%d/%m/%Y} · margen S/ {ingreso_venta - total:,.2f}")

@@ -43,6 +43,9 @@ services:
       # Fijas en producción.
       AVISMART_DEV: "false"
       AVISMART_DEMO: "false"
+      # Servidor de demostración: la organización «Demostración» (cuentas *@avismart.local, clave avismart123)
+      # se crea sola y se rehace cada día con las fechas de HOY. Para clientes reales: AVISMART_DEMO_DIARIA=false.
+      AVISMART_DEMO_DIARIA: ${AVISMART_DEMO_DIARIA:-true}
       # La web (Caddy) no tiene IP fija en Coolify: se confía en la red interna de Docker.
       # Caddy ya validó la IP del visitante y envía solo esa en X-Forwarded-For.
       AVISMART_PROXIES_CONFIABLES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16

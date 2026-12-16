@@ -65,7 +65,7 @@ from .models import (
     Usuario,
     Vacunacion,
 )
-from . import agenda, primeros_pasos, alertas_correo, antimicrobianos, balanza, bandeja, bot_telegram, bioseguridad, clima_local, comparativo, costos, estandares, evidencias, exportar, inventario, iot, laboratorio, medicamentos, mortalidad, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, senasa, sunat, uso, visitas
+from . import agenda, demo_diaria, primeros_pasos, alertas_correo, antimicrobianos, balanza, bandeja, bot_telegram, bioseguridad, clima_local, comparativo, costos, estandares, evidencias, exportar, inventario, iot, laboratorio, medicamentos, mortalidad, notifications, oximetria, pesaje, prediccion, protocolos, respaldo, revision_bajas, senasa, sunat, uso, visitas
 from .textos import GuiaRemision, NombreEmpresa, NombreEmpresaOpcional, NombreLugar, NombrePersona
 from .notifications import estado_telegram, notificar_alertas, probar_telegram
 from .security import (
@@ -105,6 +105,8 @@ _arranque()
 async def _vida(_: FastAPI):
     # Solo cuando corre el servidor (no al importar el módulo ni en las pruebas): una copia de seguridad por día.
     respaldo.iniciar_programador(engine)
+    # Servidor de demostración (AVISMART_DEMO_DIARIA=true): la demostración se rehace sola cada día.
+    demo_diaria.iniciar_programador()
     # El bot de Telegram escucha los mensajes del personal (registro del día y consultas).
     bot_telegram.iniciar()
     yield

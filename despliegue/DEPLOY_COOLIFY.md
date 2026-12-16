@@ -85,6 +85,7 @@ Vacías, la función correspondiente queda apagada.
 | `AVISMART_RESPALDO_FOTOS_CAMARA` | `false` | Incluir las fotos de cámara en la copia. |
 | `AVISMART_VERIFICAR_DNS` | `true` | Revisa que el dominio de un correo exista al registrarse. |
 | `AVISMART_TELEFONO_EMERGENCIA` | vacío | Teléfono que se muestra en las alertas graves. |
+| `AVISMART_DEMO_DIARIA` | `true` | Servidor de demostración: la demo se crea y se rehace sola cada día (ver paso 7). Para clientes reales, `false`. |
 | `ZONA_HORARIA` | `America/Lima` | Define el «día» del registro diario. |
 
 Ya están fijas en el compose, no se agregan: `AVISMART_DEV=false`, `AVISMART_DEMO=false`, `DATABASE_URL` y `AVISMART_PROXIES_CONFIABLES`.
@@ -144,11 +145,27 @@ No hay que agregar nada más. **No borrar estos volúmenes** ni marcar «Delete 
 
 **No hay scripts SQL que correr.** Al encender, la API crea las tablas y aplica las migraciones (Alembic) sola, también en cada versión nueva.
 
-Lo único que se hace una vez:
+### Demostración lista sola (por defecto)
+
+Con `AVISMART_DEMO_DIARIA=true` (el valor por defecto de este compose) **no hay que abrir ninguna terminal**:
+
+- En el primer despliegue, sobre la base vacía, la API crea la organización «Demostración» con sus tres cuentas y la campaña completa. Tarda unos segundos después de que `api` queda `healthy`.
+- Cada día, pasada la medianoche (hora de `ZONA_HORARIA`), la demostración se rehace sola con las fechas de ese día: el lote del Galpón 01 en el día 40, la saca en 2 días y **el registro de hoy pendiente** para hacerlo en vivo. Todo lo que se haya cambiado en la demostración ese día se descarta.
+- Un reinicio o un despliegue nuevo no la rehace si ya se hizo ese día.
+
+| Cuenta | Clave |
+|---|---|
+| `productor@avismart.local` | `avismart123` |
+| `operario@avismart.local` | `avismart123` |
+| `veterinario@avismart.local` | `avismart123` |
+
+Solo toca la organización «Demostración»: las demás cuentas y clientes no se modifican. Son cuentas con clave conocida: en un servidor para clientes reales, poner `AVISMART_DEMO_DIARIA=false`.
+
+Los pasos a) y b) de abajo solo hacen falta para usar AviSmart con clientes reales.
 
 ### a) (Opcional) Traer los datos de la PC
 
-Solo si se quiere empezar con los datos de la PC. **Hacerlo antes del paso b**: la copia exige una base sin datos.
+Solo si se quiere empezar con los datos de la PC. Requiere `AVISMART_DEMO_DIARIA=false` **desde el primer despliegue** (si no, la demostración llena la base y la copia se niega). **Hacerlo antes del paso b**: la copia exige una base sin datos.
 
 ```bash
 # En la PC, con AviSmart apagado: subir la base y las evidencias al VPS
